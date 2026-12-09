@@ -461,6 +461,14 @@ nav { background: var(--white); border-bottom: 1px solid var(--border); display:
   .ps-date  { font-size: 8.5pt; font-style: italic; }
   .ps-warn  { font-size: 7.5pt; color: #444; margin-top: 5px; font-style: italic; line-height: 1.3; }
 
+  /* ── seção que passa de uma folha: continua na seguinte ── */
+  .print-colview { overflow: hidden; }
+  .print-cols { column-fill: auto; orphans: 2; widows: 2; }
+  .print-cols h1, .print-cols h2, .print-cols h3, .print-cols h4, .print-cols p:has(> strong:only-child), .print-cols p:has(> b:only-child), .print-cols div:has(> strong:only-child) { break-after: avoid; }
+  .print-cols span[style*="calc(3pt"] { break-before: avoid; break-after: avoid; }
+  .print-cont-tag { font-size: 9pt; font-style: italic; color: #444; margin-top: 2px; line-height: 1.2; }
+  .print-continua { position: absolute; bottom: 36mm; left: 22mm; right: 22mm; text-align: right; font-size: 9pt; font-style: italic; color: #444; }
+
   /* ── FOOTER: anchored at bottom of each page ── */
   .print-footer {
     position: absolute;
@@ -1535,17 +1543,91 @@ function prepararMedidorDePagina() {
   return m;
 }
 
-// Monta as páginas fora da tela, escolhe a entrelinha do modelo de parágrafos e confere o que não cabe na folha.
-// Devolve o HTML pronto e as seções que não cabem nem na entrelinha mais compacta.
+// Seção que não cabe numa folha continua na folha seguinte (cabeçalho e dados do paciente se repetem;
+// a assinatura fica só na última folha). Cada folha mostra uma "coluna" do mesmo texto, então nenhuma linha é partida ao meio.
+// Devolve o número de folhas, ou 0 se não foi possível dividir.
+// Título (<b> seguido do espaçador de 3pt) que ficou sozinho no pé de uma coluna: força a quebra antes dele,
+// para ir junto com o texto na folha seguinte. Devolve o conteúdo já ajustado.
+function soltarTitulosDeColuna(colunas, passo) {
+  const x0 = colunas.getBoundingClientRect().left;
+  const coluna = r => Math.round((r.left - x0) / passo);
+  for (let volta = 0; volta < 12; volta++) {
+    let mexeu = false;
+    for (const b of colunas.querySelectorAll('b')) {
+      const esp = b.nextElementSibling;
+      if (!esp || !/calc\(3pt/.test(esp.getAttribute('style') || '') || esp.previousSibling !== b) continue;
+      const depois = esp.nextSibling;
+      if (!depois || depois.nodeType !== 3 || !depois.nodeValue.trim()) continue;
+      const rg = document.createRange(); rg.selectNodeContents(depois);
+      const rt = rg.getClientRects()[0];
+      if (!rt || coluna(rt) <= coluna(b.getBoundingClientRect())) continue;
+      const quebra = document.createElement('span');
+      quebra.setAttribute('style', 'display:block;height:0;break-before:column');
+      b.before(quebra);
+      mexeu = true;
+      break;
+    }
+    if (!mexeu) break;
+  }
+  return colunas.innerHTML;
+}
+
+function dividirEmFolhas(pg) {
+  const corpo = pg.querySelector('.print-body');
+  const secao = pg.querySelector('.print-section');
+  const texto = pg.querySelector('.sec-body');
+  const original = texto.innerHTML;
+  const larg = texto.getBoundingClientRect().width.toFixed(2);
+  const marca = document.createElement('div');
+  marca.className = 'print-cont-tag';
+  marca.textContent = '(continuação — folha 2 de 2)';
+  secao.insertBefore(marca, texto);
+  const maxCorpo = parseFloat(getComputedStyle(corpo).maxHeight);
+  const topo = texto.getBoundingClientRect().top - corpo.getBoundingClientRect().top;
+  const modelo = pg.cloneNode(true);
+  const GAP = 8, passo = parseFloat(larg) + GAP;
+  const visor = (alt, n, conteudo) => '<div class="print-colview" style="width:' + larg + 'px;height:' + alt + 'px"><div class="print-cols" style="width:' + larg + 'px;height:' + alt + 'px;column-width:' + larg + 'px;column-gap:' + GAP + 'px;transform:translateX(' + (-n * passo).toFixed(2) + 'px)">' + (conteudo || original) + '</div></div>';
+  let alt = Math.floor(maxCorpo - topo - 2);
+  for (let tentativa = 0; tentativa < 14; tentativa++, alt -= 8) {
+    texto.innerHTML = visor(alt, 0);
+    const colunas = texto.querySelector('.print-cols');
+    let n = Math.max(1, Math.ceil((colunas.scrollWidth + GAP - 1) / passo));
+    if (n < 2) break;
+    const ajustado = soltarTitulosDeColuna(colunas, passo);
+    n = Math.max(1, Math.ceil((colunas.scrollWidth + GAP - 1) / passo));
+    const folhas = [];
+    for (let i = 0; i < n; i++) {
+      const f = modelo.cloneNode(true);
+      f.querySelector('.sec-body').innerHTML = visor(alt, i, ajustado);
+      f.querySelector('.print-cont-tag').textContent = i === 0 ? '(folha 1 de ' + n + ')' : '(continuação — folha ' + (i + 1) + ' de ' + n + ')';
+      if (i < n - 1) {
+        const assinatura = f.querySelector('.print-signature');
+        if (assinatura) { const c = document.createElement('div'); c.className = 'print-continua'; c.textContent = 'Continua na folha seguinte →'; assinatura.replaceWith(c); }
+      }
+      folhas.push(f);
+    }
+    pg.after(...folhas);
+    const cabem = folhas.every(f => { const c = f.querySelector('.print-body'); return c.scrollHeight - c.clientHeight <= 2; });
+    if (cabem) { pg.remove(); return n; }
+    folhas.forEach(f => f.remove());
+  }
+  texto.innerHTML = original;
+  marca.remove();
+  return 0;
+}
+
+// Monta as páginas fora da tela, escolhe a entrelinha do modelo de parágrafos e, se a seção ainda não cabe, abre folhas novas.
+// Devolve o HTML pronto, as seções que ocupam mais de uma folha (longas) e as que não deu para dividir (cortadas).
 function ajustarPaginasLaudo(data) {
   const m = prepararMedidorDePagina();
   m.innerHTML = montarPaginasLaudo(data);
-  const cortadas = [];
+  const cortadas = [], longas = [];
   m.querySelectorAll('.print-page[data-secao]').forEach(pg => {
     const corpo = pg.querySelector('.print-body');
     const texto = pg.querySelector('.sec-body');
+    const compacto = !!texto.querySelector('.laudo-compacto');
     let sobra = corpo.scrollHeight - corpo.clientHeight;
-    if (texto.querySelector('.laudo-compacto')) {
+    if (compacto) {
       for (const [entrelinha, espacos] of AJUSTES_LAUDO) {
         texto.style.setProperty('--lh', entrelinha);
         texto.style.setProperty('--gap', espacos);
@@ -1554,11 +1636,16 @@ function ajustarPaginasLaudo(data) {
       }
       sobra = corpo.scrollHeight - corpo.clientHeight;
     }
-    if (sobra > 2) cortadas.push({ key: pg.dataset.secao, titulo: pg.querySelector('.print-section h3')?.textContent || pg.dataset.secao, linhas: Math.max(1, Math.ceil(sobra / 14)) });
+    if (sobra > 2) {
+      const info = { key: pg.dataset.secao, titulo: pg.querySelector('.print-section h3')?.textContent || pg.dataset.secao, linhas: Math.max(1, Math.ceil(sobra / 14)) };
+      if (compacto) { texto.style.setProperty('--lh', AJUSTES_LAUDO[0][0]); texto.style.setProperty('--gap', AJUSTES_LAUDO[0][1]); }
+      const folhas = dividirEmFolhas(pg);
+      if (folhas) longas.push({ ...info, folhas }); else cortadas.push(info);
+    }
   });
   const html = m.innerHTML;
   m.innerHTML = '';
-  return { html, cortadas };
+  return { html, cortadas, longas };
 }
 
 function buildPrint(data) {
