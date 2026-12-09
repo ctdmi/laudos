@@ -560,20 +560,27 @@ nav { background: var(--white); border-bottom: 1px solid var(--border); display:
   .patient-laudos-list .saved-row:hover { background: #f0f5ff; }
   .patient-laudos-list .saved-row:last-child { border-bottom: none; }
   .patient-laudos-list .saved-name {
-    font-size: 13px; font-weight: 700; color: #0a1628; margin-bottom: 3px;
+    font-size: 16px; font-weight: 700; color: #0a1628; margin-bottom: 4px; line-height: 1.35;
   }
   .patient-laudos-list .saved-meta {
-    font-size: 11px; color: #6b8aaa;
+    font-size: 13px; color: #5b7a9a;
   }
+  .pac-chips { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 7px; }
+  .pac-chip { background: #eaf2fb; color: #1a5fa8; border: 1px solid #cfe0f3; border-radius: 99px; padding: 2px 10px; font-size: 12px; font-weight: 700; }
+  .pac-novo { display: inline-block; background: #16a34a; color: #fff; border-radius: 99px; padding: 1px 9px; font-size: 11px; font-weight: 800; margin-left: 8px; vertical-align: 2px; letter-spacing: .3px; }
+  .pac-contato { margin: 18px 0 0; padding: 14px 18px; background: #fff; border: 1.5px solid #e2eaf4; border-radius: 12px; font-size: 14px; color: #1e2e40; line-height: 1.7; text-align: center; }
+  .pac-contato a { color: #1a5fa8; font-weight: 800; text-decoration: none; white-space: nowrap; }
+  .pac-contato a:hover { text-decoration: underline; }
 
   /* Botão Ver → */
   .patient-laudos-list .btn-ver {
     background: #1a5fa8;
     color: #ffffff;
     border: none;
-    padding: 8px 18px;
-    border-radius: 8px;
-    font-size: 12px;
+    padding: 11px 20px;
+    min-height: 44px;
+    border-radius: 10px;
+    font-size: 14px;
     font-weight: 700;
     cursor: pointer;
     font-family: Lato, sans-serif;
@@ -658,21 +665,25 @@ nav { background: var(--white); border-bottom: 1px solid var(--border); display:
     gap: 10px;
   }
   .lv-label {
-    font-size: 10px; font-weight: 800;
+    font-size: 11px; font-weight: 800;
     color: #6b8aaa; text-transform: uppercase; letter-spacing: .5px;
   }
-  .lv-value { font-size: 13px; font-weight: 700; color: #0a1628; margin-top: 2px; }
+  .lv-value { font-size: 15px; font-weight: 700; color: #0a1628; margin-top: 2px; }
 
   .lv-section { margin-bottom: 22px; }
   .lv-section-title {
-    font-size: 11px; font-weight: 900; text-transform: uppercase; letter-spacing: .5px;
+    font-size: 13px; font-weight: 900; text-transform: uppercase; letter-spacing: .5px;
     color: #1a5fa8;
     border-bottom: 2px solid #e2eaf4;
     padding-bottom: 6px; margin-bottom: 12px;
   }
   .lv-section-text {
-    font-size: 13px; line-height: 1.85; color: #1e2e40; white-space: pre-wrap;
+    font-size: var(--lv-fs, 16px); line-height: 1.7; color: #1e2e40; white-space: pre-wrap;
   }
+  .btn-lv-fs { background: rgba(255,255,255,0.15); border: 1.5px solid rgba(255,255,255,0.5); color: #fff; min-width: 40px; height: 36px; border-radius: 8px; font-size: 14px; font-weight: 800; cursor: pointer; font-family: Lato, sans-serif; }
+  .btn-lv-fs:hover { background: rgba(255,255,255,0.28); }
+  .btn-lv-fs:disabled { opacity: .45; cursor: default; }
+  .lv-aviso { margin-top: 18px; font-size: 12px; color: #6b8aaa; font-style: italic; line-height: 1.5; }
 
   .lv-images {
     display: grid;
@@ -706,6 +717,7 @@ nav { background: var(--white); border-bottom: 1px solid var(--border); display:
     border-radius: 6px;
     box-shadow: 0 20px 60px rgba(0,0,0,0.5);
     user-select: none;
+    touch-action: pinch-zoom;
   }
   .ilb-close {
     position: absolute; top: 16px; right: 20px;
@@ -744,14 +756,21 @@ nav { background: var(--white); border-bottom: 1px solid var(--border); display:
     text-align: right; margin-top: 24px;
     padding-top: 14px; border-top: 1.5px solid #e2eaf4;
   }
-  .lv-sig-name  { font-weight: 800; font-size: 13px; color: #0a1628; }
-  .lv-sig-date  { font-size: 11px; color: #6b8aaa; margin-top: 3px; }
+  .lv-sig-name  { font-weight: 800; font-size: 15px; color: #0a1628; }
+  .lv-sig-date  { font-size: 12px; color: #6b8aaa; margin-top: 3px; }
 
   /* PRINT — sem tema */
   #print-container { display: none; }
   /* a impressão do laudo é definida no primeiro bloco @media print (igual ao do médico) */
   @media (max-width: 520px) {
     .lv-body { padding: 16px; }
+    .lv-header { flex-wrap: wrap; padding: 12px 14px; gap: 10px; }
+    .lv-title { flex: 1 0 100%; font-size: 15px; }
+    .lv-actions { width: 100%; gap: 6px; }
+    .lv-actions .btn-lv-print { flex: 1; padding: 8px 6px; font-size: 13px; }
+    .lv-actions .btn-lv-close { padding: 8px 12px; }
+    .patient-laudos-list .saved-row { flex-direction: column; align-items: stretch; gap: 12px; }
+    .patient-laudos-list .btn-ver { width: 100%; }
     #laudo-viewer-overlay { padding: 0; align-items: flex-end; }
     #laudo-viewer-box { border-radius: 16px 16px 0 0; max-height: 92vh; overflow-y: auto; }
   }
@@ -775,7 +794,7 @@ nav { background: var(--white); border-bottom: 1px solid var(--border); display:
         <div class="lc-header">
           <div class="lc-logo-wrap">
             <div class="lc-pulse"></div>
-            <span class="lc-logo-icon">??</span>
+            <span class="lc-logo-icon">🩺</span>
           </div>
           <div class="lc-brand">C.T.D.M.I.</div>
           <div class="lc-brand-sub">ANGIOLOGIA E CIRURGIA VASCULAR</div>
@@ -825,7 +844,8 @@ nav { background: var(--white); border-bottom: 1px solid var(--border); display:
         <div class="empty"><div class="ei">⏳</div><p>Carregando...</p></div>
       </div>
     </div>
-    <div style="text-align:center;margin-top:24px;color:var(--text-muted);font-size:11px;line-height:1.7">
+    <div class="pac-contato">Dúvidas sobre o seu laudo? Fale com a clínica:<br><a href="tel:2138221519">📞 3822-1519</a> &nbsp;·&nbsp; <a href="tel:21996141313">📱 99614-1313</a></div>
+    <div style="text-align:center;margin-top:24px;color:var(--text-muted);font-size:12px;line-height:1.7">
       C.T.D.M.I. — Angiologia e Cirurgia Vascular<br>
       Méier — Rua Dias da Cruz, 155 Sala 611 — Tel: 3822-1519
     </div>
@@ -838,7 +858,9 @@ nav { background: var(--white); border-bottom: 1px solid var(--border); display:
     <div class="lv-header">
       <div class="lv-title" id="lv-title">📄 Laudo</div>
       <div class="lv-actions">
-        <button class="btn-lv" id="btn-imprimir" onclick="printCurrentLaudo()">🖨️ Imprimir / PDF</button>
+        <button class="btn-lv-fs" id="btn-fs-menos" onclick="ajustarFonteLaudo(-1)" aria-label="Diminuir o tamanho da letra" title="Diminuir a letra">A−</button>
+        <button class="btn-lv-fs" id="btn-fs-mais" onclick="ajustarFonteLaudo(1)" aria-label="Aumentar o tamanho da letra" title="Aumentar a letra">A+</button>
+        <button class="btn-lv-print" id="btn-imprimir" onclick="printCurrentLaudo()">🖨️ Imprimir / PDF</button>
         <button class="btn-lv-close" onclick="closeLaudo()">✕ Fechar</button>
       </div>
     </div>
@@ -873,7 +895,6 @@ let currentUser = null, currentLaudoData = null;
 function showErr(el, msg) { if(!el)return; el.textContent=msg; el.style.display=msg?'block':'none'; }
 function fmtDate(iso) { if(!iso) return ''; const [y,m,d]=iso.split('-'); return `${d}/${m}/${y}`; }
 function todayBR() { return new Date().toLocaleDateString('pt-BR'); }
-function todayBR() { return new Date().toLocaleDateString('pt-BR'); }
 
 // ── LOGIN: override para modo paciente ──
 function toggleLoginType() {
@@ -881,8 +902,18 @@ function toggleLoginType() {
   const emailLabel = document.getElementById('login-email-label');
   const subtitle   = document.getElementById('login-subtitle');
   const toggle     = document.querySelector('.lc-toggle');
-  if (emailLabel) emailLabel.textContent = 'Seu CPF (somente números)';
-  if (emailInput) { emailInput.type='tel'; emailInput.placeholder='00000000000'; emailInput.maxLength=11; }
+  if (emailLabel) emailLabel.textContent = 'Seu CPF';
+  if (emailInput) {
+    emailInput.type='tel'; emailInput.placeholder='000.000.000-00'; emailInput.maxLength=14;
+    emailInput.setAttribute('inputmode', 'numeric'); emailInput.setAttribute('autocomplete', 'off');
+    if (!emailInput.dataset.mascara) {
+      emailInput.dataset.mascara = '1';
+      emailInput.addEventListener('input', () => {
+        const d = emailInput.value.replace(/\D/g, '').slice(0, 11);
+        emailInput.value = d.replace(/^(\d{3})(\d)/, '$1.$2').replace(/^(\d{3})\.(\d{3})(\d)/, '$1.$2.$3').replace(/^(\d{3})\.(\d{3})\.(\d{3})(\d)/, '$1.$2.$3-$4');
+      });
+    }
+  }
   if (subtitle) subtitle.textContent = 'Acesso do Paciente';
   if (toggle) toggle.style.display = 'none';
 }
@@ -956,7 +987,7 @@ async function loadPatientLaudos() {
   if (!pat && currentUser.email && currentUser.email.endsWith('@ctdmi.pac')) {
     const cpfFromEmail = currentUser.email.replace('@ctdmi.pac', '');
     const { data: laudosCpf } = await supa.from('laudos')
-      .select('id,paciente_nome').eq('cpf_paciente', cpfFromEmail).is('deleted_at', null).limit(1);
+      .select('id,paciente_nome').eq('cpf_paciente', cpfFromEmail).eq('status', 'concluido').is('deleted_at', null).limit(1);
     if (laudosCpf?.length) {
       // Cria a linha de paciente automaticamente
       const { data: novoPat } = await supa.from('pacientes').insert({
@@ -991,7 +1022,7 @@ async function loadPatientLaudos() {
   // Se não tem laudo_ids, tenta buscar pelo CPF diretamente na tabela laudos
   if (!ids.length && pat.cpf) {
     const { data: laudosByCpf } = await supa.from('laudos')
-      .select('id').eq('cpf_paciente', pat.cpf).is('deleted_at', null);
+      .select('id').eq('cpf_paciente', pat.cpf).eq('status', 'concluido').is('deleted_at', null);
     if (laudosByCpf?.length) {
       ids = laudosByCpf.map(l => l.id);
       // Atualiza laudo_ids do paciente para as próximas vezes
@@ -1000,21 +1031,44 @@ async function loadPatientLaudos() {
   }
 
   if (!ids.length) {
-    cont.innerHTML='<div class="empty"><div class="ei">📋</div><p>Nenhum laudo disponível ainda.<br><small style="color:var(--text-muted)">Aguarde o médico vincular seu laudo.</small></p></div>';
+    cont.innerHTML='<div class="empty"><div class="ei">📋</div><p style="font-size:15px;line-height:1.6">Você ainda não tem laudo disponível.<br><small style="color:var(--text-muted);font-size:13px">Assim que o médico finalizar o seu exame, ele aparece aqui.</small></p></div>';
     return;
   }
-  const { data: laudos } = await supa.from('laudos').select('*').in('id', ids).is('deleted_at',null).order('data_exame',{ascending:false});
-  if (!laudos?.length) { cont.innerHTML='<div class="empty"><div class="ei">📋</div><p>Nenhum laudo disponível.</p></div>'; return; }
-  const LABELS = { venoso_d:'Doppler Venoso (D)', venoso_e:'Doppler Venoso (E)', venoso_mmii:'Doppler Venoso (TVP)', arterial:'Doppler Arterial',
-    carotidas:'Carótidas', vasos_cervicais:'Vasos Cervicais', aorta:'Aorta', cava:'Veia Cava', superiores:'Membros Sup.', ecoca:'Ecocardiograma' };
+  // Lista leve: só o necessário (sem imagens nem textos); o laudo completo é baixado ao abrir
+  const CHAVES = ['venoso_d','venoso_e','venoso_mmii','arterial','carotidas','vasos_cervicais','aorta','cava','superiores','ecoca'];
+  const colsFlags = CHAVES.map(k => 'x_' + k + ':secoes->' + k + '->ativo').join(',');
+  const consulta = cols => supa.from('laudos').select(cols).in('id', ids).eq('status', 'concluido').is('deleted_at',null).order('data_exame',{ascending:false});
+  let { data: laudos, error: erroLista } = await consulta('id,paciente_nome,data_exame,medico_nome,' + colsFlags);
+  if (erroLista) ({ data: laudos } = await consulta('id,paciente_nome,data_exame,medico_nome,secoes'));
+  if (!laudos?.length) { cont.innerHTML='<div class="empty"><div class="ei">📋</div><p style="font-size:15px;line-height:1.6">Você ainda não tem laudo disponível.<br><small style="color:var(--text-muted);font-size:13px">Assim que o médico finalizar o seu exame, ele aparece aqui.</small></p></div>'; return; }
+  const ativo = (l, k) => l['x_' + k] === true || l.secoes?.[k]?.ativo === true;
+  const nomesDoExame = l => {
+    const n = [];
+    if (ativo(l,'venoso_d') && ativo(l,'venoso_e')) n.push('Doppler Venoso');
+    else if (ativo(l,'venoso_d')) n.push('Doppler Venoso (D)');
+    else if (ativo(l,'venoso_e')) n.push('Doppler Venoso (E)');
+    if (ativo(l,'venoso_mmii')) n.push('Doppler Venoso (TVP)');
+    if (ativo(l,'arterial')) n.push('Doppler Arterial');
+    if (ativo(l,'carotidas')) n.push('Carótidas');
+    if (ativo(l,'vasos_cervicais')) n.push('Vasos Cervicais');
+    if (ativo(l,'aorta')) n.push('Aorta');
+    if (ativo(l,'cava')) n.push('Veia Cava');
+    if (ativo(l,'superiores')) n.push('Membros Superiores');
+    if (ativo(l,'ecoca')) n.push('Ecocardiograma');
+    return n;
+  };
+  const hoje = new Date(); const hoje0 = new Date(hoje.getFullYear(), hoje.getMonth(), hoje.getDate());
+  const ehNovo = l => { if (!l.data_exame) return false; const [y,m,d] = l.data_exame.split('-').map(Number); return (hoje0 - new Date(y, m-1, d)) / 86400000 <= 7; };
   cont.innerHTML = laudos.map(l => {
-    const secs = Object.entries(l.secoes||{}).filter(([,v])=>v.ativo).map(([k])=>LABELS[k]||k).filter(Boolean).join(' · ');
-    return `<div class="saved-row" onclick="openLaudo('${l.id}')">
-      <div style="flex:1">
-        <div class="saved-name">📄 ${l.data_exame ? fmtDate(l.data_exame) : 'Sem data'} — ${l.paciente_nome}</div>
-        <div class="saved-meta">👨‍⚕️ ${l.medico_nome||'—'}${secs?' &nbsp;·&nbsp; '+secs:''}</div>
+    const chips = nomesDoExame(l).map(n => '<span class="pac-chip">' + n + '</span>').join('');
+    return `<div class="saved-row" role="button" tabindex="0" onclick="openLaudo('${l.id}')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();openLaudo('${l.id}')}">
+      <div style="flex:1;min-width:0">
+        <div class="saved-name">📄 Exame de ${l.data_exame ? fmtDate(l.data_exame) : '(sem data)'}${ehNovo(l) ? '<span class="pac-novo">NOVO</span>' : ''}</div>
+        <div class="saved-meta">${l.paciente_nome}</div>
+        <div class="saved-meta">👨‍⚕️ ${l.medico_nome||'—'}</div>
+        ${chips ? '<div class="pac-chips">' + chips + '</div>' : ''}
       </div>
-      <button class="btn-ver">Ver →</button>
+      <button class="btn-ver" tabindex="-1">Ver laudo →</button>
     </div>`;
   }).join('');
 }
@@ -1025,11 +1079,13 @@ async function openLaudo(id) {
   overlay.classList.add('open');
   body.innerHTML = '<div style="padding:40px;text-align:center;color:var(--text-muted)">⏳ Carregando laudo...</div>';
   document.body.style.overflow = 'hidden';
-  const { data } = await supa.from('laudos').select('*').eq('id', id).single();
-  if (!data) { body.innerHTML='<div style="padding:40px;text-align:center;color:var(--red)">Erro ao carregar laudo.</div>'; return; }
+  const { data } = await supa.from('laudos').select('*').eq('id', id).eq('status', 'concluido').maybeSingle();
+  if (!data) { body.innerHTML='<div style="padding:40px;text-align:center;color:var(--red);font-size:15px">Não foi possível abrir este laudo. Tente novamente ou fale com a clínica.</div>'; return; }
   currentLaudoData = data;
   document.getElementById('lv-title').textContent = '📄 Laudo — ' + fmtDate(data.data_exame);
   renderLaudo(data, body);
+  aplicarFonteLaudo();
+  document.getElementById('laudo-viewer-overlay').scrollTop = 0;
 }
 
 function closeLaudo() {
@@ -1041,8 +1097,34 @@ document.getElementById('laudo-viewer-overlay').addEventListener('click', functi
   if (e.target === this) closeLaudo();
 });
 
+/* ── TAMANHO DA LETRA DO LAUDO (lembrado neste aparelho) ── */
+const FONTES_LAUDO = [14, 16, 18, 20, 23];
+function fonteLaudoIdx() { try { const v = parseInt(localStorage.getItem('ctdmi_pac_fonte'), 10); if (v >= 0 && v < FONTES_LAUDO.length) return v; } catch (e) {} return 1; }
+function aplicarFonteLaudo() {
+  const i = fonteLaudoIdx();
+  document.getElementById('laudo-viewer-box')?.style.setProperty('--lv-fs', FONTES_LAUDO[i] + 'px');
+  const menos = document.getElementById('btn-fs-menos'), mais = document.getElementById('btn-fs-mais');
+  if (menos) menos.disabled = i === 0;
+  if (mais) mais.disabled = i === FONTES_LAUDO.length - 1;
+}
+function ajustarFonteLaudo(delta) {
+  const i = Math.max(0, Math.min(FONTES_LAUDO.length - 1, fonteLaudoIdx() + delta));
+  try { localStorage.setItem('ctdmi_pac_fonte', String(i)); } catch (e) {}
+  aplicarFonteLaudo();
+}
+
 /* ── LIGHTBOX DE IMAGEM ── */
 let __ilbIndex = 0;
+(function () {
+  const ov = document.getElementById('img-lightbox-overlay');
+  let x0 = null, y0 = null;
+  ov.addEventListener('touchstart', e => { if (e.touches.length === 1 && (!window.visualViewport || window.visualViewport.scale <= 1.02)) { x0 = e.touches[0].clientX; y0 = e.touches[0].clientY; } else { x0 = null; } }, { passive: true });
+  ov.addEventListener('touchend', e => {
+    if (x0 === null) return;
+    const dx = e.changedTouches[0].clientX - x0, dy = e.changedTouches[0].clientY - y0; x0 = null;
+    if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy) * 1.5) imgLightboxNav(dx < 0 ? 1 : -1);
+  }, { passive: true });
+})();
 function openImgLightbox(index) {
   const imgs = window.__laudoImgs || [];
   if (!imgs.length) return;
@@ -1131,7 +1213,8 @@ function renderLaudo(data, container) {
   html += `<div class="lv-signature">
     <div class="lv-sig-name">${data.medico_nome}</div>
     <div class="lv-sig-date">CRM: ${data.medico_crm} — Laudo assinado eletronicamente em ${data.data_exame?fmtDate(data.data_exame):todayBR()}</div>
-  </div>`;
+  </div>
+  <div class="lv-aviso">Este laudo deve ser avaliado pelo seu médico, que possui as demais informações necessárias para qualquer conclusão diagnóstica ou indicação terapêutica.</div>`;
   container.innerHTML = html;
 }
 

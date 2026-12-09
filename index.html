@@ -243,6 +243,14 @@ nav { background: var(--white); border-bottom: 0.5px solid var(--border); displa
 .saved-row:hover { border-color: var(--border-strong); }
 .saved-name { font-size: 13px; font-weight: 500; color: var(--text); margin-bottom: 2px; }
 .saved-meta { font-size: 12px; color: var(--text-muted); }
+/* fila de pendentes: tipo de exame e tempo de espera */
+.exame-chips { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 5px; }
+.exame-chip { background: var(--green-pale, #e8f3ee); color: var(--green, #1b5e3f); border: 1px solid var(--border, #d8dce2); border-radius: 99px; padding: 1px 8px; font-size: 11px; font-weight: 700; }
+.espera-badge { display: inline-block; border-radius: 99px; padding: 1px 8px; font-size: 11px; font-weight: 700; margin-left: 6px; vertical-align: 1px; }
+.espera-ok { background: #f3f4f6; color: #4b5563; }
+.espera-baixa { background: #fef3c7; color: #92400e; }
+.espera-media { background: #ffedd5; color: #c2410c; }
+.espera-alta { background: #fee2e2; color: #b91c1c; }
 .saved-actions { display: flex; gap: 6px; flex-shrink: 0; }
 
 /* ADMIN */
@@ -696,6 +704,9 @@ body { --previa-w: clamp(360px, 40vw, 640px); }
 .previa-a4[hidden] { display: none; }
 .previa-topo { display: flex; align-items: center; gap: 10px; padding: 10px 14px; background: #fff; border-bottom: 1px solid #c9cdd4; font-size: 13px; color: var(--green); }
 .previa-topo span { color: var(--text-muted); font-size: 12px; }
+.previa-topo span.previa-corte { color: #92400e; background: #fef3c7; border: 1px solid #f59e0b; border-radius: 99px; padding: 2px 10px; font-weight: 700; cursor: pointer; }
+.previa-folha[data-secao]:not([data-secao=""]) { cursor: pointer; }
+.lb.destaque-previa { outline: 3px solid #2563eb; outline-offset: 2px; transition: outline-color .3s; }
 .previa-topo button { margin-left: auto; border: 1px solid #c9cdd4; background: #fff; border-radius: 6px; padding: 4px 10px; cursor: pointer; }
 .previa-folhas { flex: 1; overflow: auto; padding: 12px; }
 .previa-folha { position: relative; width: calc(210mm * var(--previa-escala, 0.5)); height: calc(297mm * var(--previa-escala, 0.5)); margin: 0 auto 14px; overflow: hidden; background: #fff; box-shadow: 0 2px 12px rgba(0,0,0,0.2); }
@@ -2015,7 +2026,27 @@ function setVenosoLado(lado) {
   });
 }
 
+// ── Salvar e abrir o próximo da fila ──
+let proximoAposSalvar = null;
+function proximoDaFila() {
+  return (pendingAll || []).find(x => x.id !== editingLaudoId) || null;
+}
+function atualizarBotaoProximo() {
+  const b = document.getElementById('btn-salvar-proximo');
+  if (!b) return;
+  const outros = (pendingAll || []).filter(x => x.id !== editingLaudoId).length;
+  const mostrar = !!editingLaudoId && !laudoConcluido && outros > 0;
+  b.style.display = mostrar ? 'flex' : 'none';
+  if (mostrar) b.textContent = '✅ Salvar e abrir o próximo (' + outros + ' na fila)';
+}
+async function salvarEAbrirProximo() {
+  const prox = proximoDaFila();
+  proximoAposSalvar = prox ? prox.id : null;
+  await saveLaudo();
+}
+
 async function saveLaudo() {
+  const abrirDepois = proximoAposSalvar; proximoAposSalvar = null;
   if (!get('p-nome')) { toast('Informe o nome do paciente.','err'); return; }
   // Captura TUDO antes do upload — evita perda de dados durante o envio
   const secoes = buildSecoesObj();
@@ -2096,7 +2127,13 @@ async function saveLaudo() {
   }
   loadSaved(); loadPending(); updateLixeiraBadge();
   clearLaudoForm();
-  setTimeout(() => { showTab('inicio', document.querySelector('#screen-app nav .tab')); }, 400);
+  if (abrirDepois && abrirDepois !== savedLaudoId) {
+    await openPendente(abrirDepois);
+    const nomeProx = get('p-nome');
+    if (nomeProx) toast('Próximo da fila: ' + nomeProx, 'inf');
+  } else {
+    setTimeout(() => { showTab('inicio', document.querySelector('#screen-app nav .tab')); }, 400);
+  }
 }
 
 // Default texts for each section — used when creating new laudo or if DB has empty text
@@ -2842,6 +2879,35 @@ function escalarPrevia() {
   c.style.setProperty('--previa-escala', Math.min(1, (c.clientWidth - 24) / 793.7));
 }
 window.addEventListener('resize', escalarPrevia);
+// Sem escolha do médico (botão da prévia), a prévia acompanha a largura da janela
+let _previaResizeTimer = null;
+window.addEventListener('resize', () => {
+  clearTimeout(_previaResizeTimer);
+  _previaResizeTimer = setTimeout(() => {
+    let escolha = null;
+    try { escolha = localStorage.getItem('previaA4'); } catch (e) {}
+    if (escolha !== null || _previaLigada === null) return;
+    const quer = window.innerWidth >= 1200;
+    if (quer !== _previaLigada) { _previaLigada = quer; sincronizarPrevia(); agendarAvisoDePagina(); }
+  }, 250);
+});
+// Leva até o campo (cartão) da seção correspondente a uma folha da prévia
+function cartaoDaSecao(key) { return /^venoso_[de]$/.test(key) ? 'venoso' : String(key).replace(/_/g, '-'); }
+function irParaSecaoDaPrevia(key) {
+  if (!key) return;
+  const lb = document.getElementById('lb-' + cartaoDaSecao(key));
+  if (!lb) return;
+  lb.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  lb.classList.add('destaque-previa');
+  setTimeout(() => lb.classList.remove('destaque-previa'), 1600);
+}
+function cliqueNaFolhaDaPrevia(ev) {
+  const folha = ev.target.closest('.previa-folha');
+  if (folha) irParaSecaoDaPrevia(folha.dataset.secao);
+}
+function cliqueNoAvisoDaPrevia() {
+  irParaSecaoDaPrevia(document.getElementById('previa-info')?.dataset.alvo);
+}
 // Redesenha só as folhas que mudaram, para a prévia não piscar durante a digitação
 function desenharPrevia(resultado) {
   const c = document.getElementById('previa-folhas');
@@ -2857,10 +2923,18 @@ function desenharPrevia(resultado) {
     const html = pagina.outerHTML;
     if (folha._html !== html) { folha.innerHTML = html; folha._html = html; }
     folha.classList.toggle('cortada', cortadas.has(pagina.dataset.secao));
+    folha.dataset.secao = pagina.dataset.secao || '';
+    folha.title = pagina.dataset.secao ? 'Clique para ir ao campo desta seção' : '';
   });
   while (c.children.length > paginas.length) c.lastElementChild.remove();
   if (!paginas.length) c.innerHTML = '<p class="previa-vazia">Ligue uma seção para ver a prévia.</p>';
-  document.getElementById('previa-info').textContent = paginas.length ? paginas.length + (paginas.length > 1 ? ' folhas' : ' folha') : '';
+  const info = document.getElementById('previa-info');
+  const nCortadas = resultado.cortadas.length;
+  const nFolhas = paginas.length ? paginas.length + (paginas.length > 1 ? ' folhas' : ' folha') : '';
+  info.textContent = nFolhas && nCortadas ? nFolhas + ' · ⚠️ ' + nCortadas + ' com texto cortado' : nFolhas;
+  info.classList.toggle('previa-corte', nFolhas !== '' && nCortadas > 0);
+  info.dataset.alvo = nCortadas ? resultado.cortadas[0].key : '';
+  info.title = nCortadas ? 'Clique para ir até a seção que passa da folha' : '';
   escalarPrevia();
 }
 
@@ -3319,8 +3393,7 @@ async function loadInicio(contId) {
   // ── Carrega estatísticas ──
   try {
     // Queries base — médico filtra por si, sec/admin vê todos
-    let qPend = supa.from('laudos').select('id,paciente_nome,data_exame,medico_nome,medico_responsavel_id')
-      .eq('status','pendente').is('deleted_at',null);
+    const qPend = buscarPendentes('id,paciente_nome,data_exame,medico_nome,medico_responsavel_id', null);
     let qHoje = supa.from('laudos').select('id',{count:'exact',head:true})
       .eq('status','concluido').eq('data_exame',todayISO_).is('deleted_at',null);
     let qMes  = supa.from('laudos').select('id',{count:'exact',head:true})
@@ -3365,11 +3438,12 @@ async function loadInicio(contId) {
       const pendList = myPend.slice(0,5).map(l => `
         <div style="display:flex;justify-content:space-between;align-items:center;padding:10px 14px;border-bottom:1px solid var(--border);gap:12px">
           <div>
-            <div style="font-weight:700;font-size:13px;color:var(--text)">${l.paciente_nome}</div>
+            <div style="font-weight:700;font-size:13px;color:var(--text)">${l.paciente_nome}${badgeEspera(l)}</div>
             <div style="font-size:11px;color:var(--text-muted)">
               📅 ${l.data_exame ? fmtDate(l.data_exame) : 'Sem data'}
               ${!isMedico && l.medico_nome ? ` &nbsp;·&nbsp; 👨‍⚕️ ${l.medico_nome.split(' ').slice(0,2).join(' ')}` : ''}
             </div>
+            ${chipsExames(l)}
           </div>
           ${isMedico
             ? `<button class="btn btn-green" style="padding:6px 14px;font-size:12px;flex-shrink:0" onclick="openPendente('${l.id}')">▶ Laudar</button>`
@@ -3644,6 +3718,7 @@ function clearLaudoForm() {
   if (retBtn) retBtn.style.display = 'none';
   const ind = document.getElementById('autosave-ind');
   if (ind) { ind.textContent=''; ind.style.opacity='0'; }
+  atualizarBotaoProximo();
 }
 
 function resetForm() {
@@ -4067,14 +4142,59 @@ function searchSecConcluidos() {
 // PENDING (Doctor view)
 // ══════════════════════════════
 let pendingAll = [];
+// Tipo de exame de cada pendente, lido direto do JSON das seções (sem baixar os textos)
+const EXAMES_FILA = ['venoso_d','venoso_e','venoso_mmii','arterial','carotidas','vasos_cervicais','aorta','cava','superiores','ecoca'];
+const COLS_EXAMES_FILA = EXAMES_FILA.map(k => 'x_' + k + ':secoes->' + k + '->ativo').join(',');
+
+// Pendentes do mais antigo para o mais novo. Se a leitura do tipo de exame falhar, volta para a consulta simples.
+async function buscarPendentes(colsBase, medicoId) {
+  const montar = cols => {
+    let q = supa.from('laudos').select(cols).eq('status','pendente').is('deleted_at', null).order('criado_em',{ascending:true});
+    if (medicoId) q = q.eq('medico_responsavel_id', medicoId);
+    return q;
+  };
+  let r = await montar(colsBase + ',criado_em,' + COLS_EXAMES_FILA);
+  if (r.error) r = await montar(colsBase);
+  return r;
+}
+
+function chipsExames(r) {
+  const on = k => r['x_' + k] === true || r['x_' + k] === 'true';
+  const nomes = [];
+  if (on('venoso_d') && on('venoso_e')) nomes.push('Venoso');
+  else if (on('venoso_d')) nomes.push('Venoso D');
+  else if (on('venoso_e')) nomes.push('Venoso E');
+  if (on('venoso_mmii')) nomes.push('TVP');
+  if (on('arterial')) nomes.push('Arterial');
+  if (on('carotidas')) nomes.push('Carótidas');
+  if (on('vasos_cervicais')) nomes.push('Vasos cervicais');
+  if (on('aorta')) nomes.push('Aorta');
+  if (on('cava')) nomes.push('Veia cava');
+  if (on('superiores')) nomes.push('Membros sup.');
+  if (on('ecoca')) nomes.push('Eco');
+  return nomes.length ? '<div class="exame-chips">' + nomes.map(n => '<span class="exame-chip">' + n + '</span>').join('') + '</div>' : '';
+}
+
+function baseDeEspera(r) { return r.data_exame || (r.criado_em || '').slice(0, 10) || ''; }
+function diasDeEspera(r) {
+  const base = baseDeEspera(r);
+  if (!base) return null;
+  const [y, m, d] = base.split('-').map(Number);
+  const hoje = new Date();
+  return Math.round((new Date(hoje.getFullYear(), hoje.getMonth(), hoje.getDate()) - new Date(y, m - 1, d)) / 86400000);
+}
+function nivelDeEspera(dias) { return dias >= 14 ? 'alta' : dias >= 7 ? 'media' : dias >= 3 ? 'baixa' : 'ok'; }
+function badgeEspera(r) {
+  const dias = diasDeEspera(r);
+  if (dias == null || dias < 1) return '';
+  return '<span class="espera-badge espera-' + nivelDeEspera(dias) + '" title="Aguardando laudo desde ' + fmtDate(baseDeEspera(r)) + '">há ' + dias + (dias > 1 ? ' dias' : ' dia') + '</span>';
+}
+
 async function loadPending() {
-  const q = supa.from('laudos').select('id,paciente_nome,data_exame,convenio,solicitante,imagens,medico_responsavel_id')
-    .eq('status','pendente').is('deleted_at', null).order('criado_em',{ascending:true});
-  if (currentDoctor && currentDoctor.papel !== 'admin') {
-    q.eq('medico_responsavel_id', currentDoctor.id);
-  }
-  const { data } = await q;
+  const medicoId = (currentDoctor && currentDoctor.papel !== 'admin') ? currentDoctor.id : null;
+  const { data } = await buscarPendentes('id,paciente_nome,data_exame,convenio,solicitante,imagens,medico_responsavel_id', medicoId);
   pendingAll = data || [];
+  atualizarBotaoProximo();
   document.getElementById('pending-count').textContent = pendingAll.length;
   const sp = document.getElementById('search-pending');
   const sf = document.getElementById('filter-pending-convenio');
@@ -4101,10 +4221,13 @@ function renderPending(list) {
     const isToday = key === todayISO();
     html += `<div class="saved-group-hdr" style="${isToday?'color:var(--green);border-color:var(--green)':''}">📅 ${g.label}${isToday?' — HOJE':''} <span class="tab-badge" style="background:#d97706">${g.items.length}</span></div>`;
     g.items.forEach(r => {
-      html += `<div class="saved-row" style="border-left:3px solid #d97706">
+      const dias = diasDeEspera(r);
+      const corBorda = dias != null && dias >= 14 ? '#dc2626' : dias != null && dias >= 7 ? '#ea580c' : '#d97706';
+      html += `<div class="saved-row" style="border-left:3px solid ${corBorda}">
         <div>
-          <div class="saved-name">${r.paciente_nome}</div>
+          <div class="saved-name">${r.paciente_nome}${badgeEspera(r)}</div>
           <div class="saved-meta">🏥 ${r.convenio||'—'} ${r.solicitante?'&nbsp;|&nbsp; Dr(a). Solicitante: '+r.solicitante:''} ${(r.imagens||[]).length>0?'&nbsp;|&nbsp; 🖼️ '+r.imagens.length+' imagem(ns)':''}</div>
+          ${chipsExames(r)}
         </div>
         <div class="saved-actions">
           <button class="btn btn-green" style="padding:7px 14px;font-size:12px" onclick="openPendente('${r.id}')">✍️ Laudar</button>
@@ -4132,6 +4255,7 @@ async function openPendente(id) {
   const retBtn = document.getElementById('btn-retornar-pendente');
   if (retBtn) retBtn.style.display = 'none';
   showTab('novo', document.querySelectorAll('#screen-app nav .tab')[1]);
+  atualizarBotaoProximo();
 }
 
 
@@ -4796,13 +4920,14 @@ async function exportarProducaoXLSX() {
 
     <button type="button" id="btn-previa" class="btn btn-outline" aria-pressed="false" onclick="alternarPrevia()" title="Mostrar ou esconder a prévia da folha A4">📄 Prévia A4</button>
     <aside id="previa-a4" class="previa-a4" aria-label="Prévia da impressão em A4" hidden>
-      <div class="previa-topo"><strong>Prévia A4</strong><span id="previa-info"></span><button type="button" onclick="alternarPrevia(false)" aria-label="Fechar a prévia">✕</button></div>
-      <div id="previa-folhas" class="previa-folhas folha-a4"></div>
+      <div class="previa-topo"><strong>Prévia A4</strong><span id="previa-info" onclick="cliqueNoAvisoDaPrevia()"></span><button type="button" onclick="alternarPrevia(false)" aria-label="Fechar a prévia">✕</button></div>
+      <div id="previa-folhas" class="previa-folhas folha-a4" onclick="cliqueNaFolhaDaPrevia(event)"></div>
     </aside>
     <button type="button" id="btn-ver-imagens" class="btn btn-green" style="display:none;position:fixed;right:24px;bottom:24px;z-index:300;align-items:center;gap:6px;padding:11px 18px;font-size:13px;box-shadow:0 6px 20px rgba(0,0,0,0.25);border-radius:999px" onclick="abrirImagemEditor(0)" title="Ver as imagens do exame ampliadas">🖼️ Ver imagens (<span id="btn-ver-imagens-n">0</span>)</button>
     <div class="tip">💡 Clique em <strong>Salvar</strong> para guardar no banco de dados e depois <strong>Imprimir / PDF</strong> para gerar o documento. Para <strong>baixar como PDF</strong>: na janela de impressão, selecione <em>"Salvar como PDF"</em> como destino.</div>
     <div style="display:flex;gap:12px;flex-wrap:wrap">
       <button class="btn btn-green btn-big" id="btn-salvar-laudo" style="flex:1" onclick="saveLaudo()">💾 Salvar Laudo</button>
+      <button class="btn btn-outline btn-big" id="btn-salvar-proximo" style="display:none;flex:1" onclick="salvarEAbrirProximo()" title="Salva este laudo e já abre o próximo da fila">✅ Salvar e abrir o próximo</button>
       <button class="btn btn-outline btn-big" id="btn-retornar-pendente" style="display:none;flex:0 0 auto" onclick="retornarPendente()">↩️ Retornar aos Pendentes</button>
       <button class="btn btn-print btn-big" style="flex:1" onclick="printLaudo()">🖨️ Imprimir / PDF</button>
     </div>
