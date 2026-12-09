@@ -358,8 +358,12 @@ nav { background: var(--white); border-bottom: 1px solid var(--border); display:
   }
   .print-page:last-child { page-break-after: avoid; break-after: avoid; }
 
-  /* content area - leaves room for footer+signature at bottom */
-  .print-body { display: block; padding-bottom: 52mm; }
+  /* content area — strict height, clips at footer zone */
+  .print-body {
+    display: block;
+    max-height: 232mm;
+    overflow: hidden;
+  }
 
   /* ── HEADER ── */
   .print-header {
@@ -382,16 +386,19 @@ nav { background: var(--white); border-bottom: 1px solid var(--border); display:
     font-size: 9.5pt;
     font-family: 'Times New Roman', serif;
     background: #fff;
-    display: grid;
-    grid-template-columns: 3fr 1.2fr 0.8fr;
-    gap: 0;
   }
-  .ppb-row { display: contents; }
-  .pp-cell { padding: 2px 4px; }
+  .ppb-top-row {
+    display: flex;
+    gap: 0;
+    align-items: stretch;
+  }
+  .ppb-top-row .pp-cell:nth-child(1) { flex: 3; }
+  .ppb-top-row .pp-cell:nth-child(2) { flex: 1.2; }
+  .ppb-top-row .pp-cell:nth-child(3) { flex: 0.8; }
+  .pp-cell { padding: 2px 4px; min-width: 0; }
   .pp-label { font-size: 7.5pt; color: #555; text-transform: uppercase; letter-spacing: 0.5px; }
-  .pp-value { font-weight: bold; font-size: 10pt; }
+  .pp-value { font-weight: bold; font-size: 10pt; word-wrap: break-word; }
   .ppb-bot-wrap {
-    grid-column: 1 / -1;
     display: flex;
     gap: 0;
     margin-top: 4px;
@@ -402,9 +409,34 @@ nav { background: var(--white); border-bottom: 1px solid var(--border); display:
 
   /* ── SECTION ── */
   .print-section { display: block; }
-  .print-section h3 { font-size: 10pt; font-weight: bold; text-decoration: underline; text-transform: uppercase; margin-bottom: 5px; }
+  .print-section h3 { font-size: 12pt; font-weight: bold; text-decoration: underline; text-transform: uppercase; margin-bottom: 6px; letter-spacing: 0.3px; }
+  .print-section h3.sec-subtitle { font-size: 12pt; text-decoration: none; margin-bottom: 14px; margin-top: 6px; }
+  .print-section .sec-body { margin-top: 10px; }
   .print-section h4 { font-size: 10pt; font-weight: bold; margin-bottom: 4px; }
-  .print-section p  { font-size: 10.5pt; line-height: 1.85; text-align: justify; white-space: pre-wrap; }
+  .print-section p, .print-section .sec-body, .print-section .sec-body div  {
+    font-size: 11pt;
+    line-height: var(--lh, 0.92);
+    text-align: justify;
+    white-space: pre-wrap;
+    word-break: break-word;
+    margin: 0;
+    font-weight: normal;
+  }
+  /* modelo de parágrafos: alinhado à esquerda para não esticar as palavras */
+  .print-section .sec-body .laudo-compacto { text-align: left; }
+  /* esse modelo é longo: ganha alguns milímetros no topo da página, sem mexer na assinatura */
+  .print-page:has(.laudo-compacto) { padding-top: 11mm; }
+  .print-page:has(.laudo-compacto) .print-body { max-height: 235mm; }
+  .print-page:has(.laudo-compacto) .print-section .sec-body { margin-top: 6px; }
+  /* Mantém negrito explícito via <b> e <strong> */
+  .print-section .sec-body b,
+  .print-section .sec-body strong { font-weight: bold; }
+  /* Spans só ficam bold se tiverem font-weight explícito */
+  .print-section .sec-body span:not([style*="font-weight"]) { font-weight: normal; }
+  /* Inline line-height from editor takes priority */
+  .print-section [style*="line-height"] {
+    line-height: inherit;
+  }
 
   /* ── IMAGES ── */
   .print-img-grid {
@@ -419,13 +451,15 @@ nav { background: var(--white); border-bottom: 1px solid var(--border); display:
   .print-signature {
     position: absolute;
     bottom: 28mm;
+    left: 22mm;
     right: 22mm;
-    text-align: right;
-    font-family: 'Times New Roman', serif;
+    padding-top: 8px;
+    border-top: 1px solid #555;
   }
   .ps-label { font-size: 9pt; }
   .ps-name  { font-size: 10pt; font-weight: bold; }
   .ps-date  { font-size: 8.5pt; font-style: italic; }
+  .ps-warn  { font-size: 7.5pt; color: #444; margin-top: 5px; font-style: italic; line-height: 1.3; }
 
   /* ── FOOTER: anchored at bottom of each page ── */
   .print-footer {
@@ -433,16 +467,14 @@ nav { background: var(--white); border-bottom: 1px solid var(--border); display:
     bottom: 10mm;
     left: 22mm;
     right: 22mm;
-    border-top: 1px solid #000;
-    padding-top: 4px;
+    padding-top: 6px;
+    border-top: 1.5px solid #000;
+    font-size: 8pt;
     display: flex;
     justify-content: space-between;
     align-items: flex-start;
-    font-size: 8pt;
-    line-height: 1.5;
-    font-family: 'Times New Roman', serif;
   }
-  .pf-warn { font-size: 7pt; font-style: italic; color: #444; margin-top: 2px; }
+
 }
 </style>
   <style>
@@ -717,34 +749,7 @@ nav { background: var(--white); border-bottom: 1px solid var(--border); display:
 
   /* PRINT — sem tema */
   #print-container { display: none; }
-  @media print {
-    body > *:not(#print-container) { display: none !important; }
-    #print-container { display: block !important; }
-    @page { size: A4 portrait; margin: 0; }
-    .print-page { width:210mm; height:297mm; padding:14mm 22mm 0 22mm; position:relative; overflow:hidden; page-break-after:always; }
-    .print-body { padding-bottom:52mm; }
-    .print-header { text-align:center; border-bottom:2px solid #000; padding-bottom:8px; margin-bottom:10px; }
-    .ph-main { font-size:14pt; font-weight:900; text-transform:uppercase; letter-spacing:1px; }
-    .ph-sub  { font-size:9pt; margin-top:2px; }
-    .ph-crm  { font-size:8pt; color:#555; margin-top:2px; }
-    .print-patient-box { border:1.5px solid #000; border-radius:4px; padding:8px 12px; margin:10px 0; display:flex; flex-wrap:wrap; gap:8px; }
-    .pp-cell { flex:1; min-width:120px; }
-    .pp-label { font-size:7pt; font-weight:700; text-transform:uppercase; color:#555; }
-    .pp-value { font-size:10pt; font-weight:700; }
-    .ppb-bot-wrap { width:100%; display:flex; gap:8px; }
-    .print-section h3 { font-size:11pt; text-transform:uppercase; margin-bottom:8px; border-bottom:1px solid #ccc; padding-bottom:4px; }
-    .print-section p { font-size:10pt; line-height:1.7; white-space:pre-wrap; }
-    .print-signature { position:absolute; bottom:28mm; right:22mm; text-align:right; }
-    .ps-label { font-size:8pt; color:#555; }
-    .ps-name  { font-size:10pt; font-weight:700; }
-    .ps-date  { font-size:8pt; color:#555; margin-top:2px; }
-    .print-footer { position:absolute; bottom:10mm; left:22mm; right:22mm; border-top:1px solid #000; padding-top:6px; display:flex; justify-content:space-between; align-items:flex-start; }
-    .pf-left  { font-size:7.5pt; line-height:1.4; }
-    .pf-warn  { font-size:6.5pt; color:#666; margin-top:3px; max-width:480px; }
-    .print-img-grid { display:grid; grid-template-columns:repeat(2,1fr); gap:8px; margin-top:16px; }
-    .print-img-cell { aspect-ratio:4/3; overflow:hidden; border:1px solid #ccc; border-radius:4px; }
-    .print-img-cell img { width:100%; height:100%; object-fit:cover; }
-  }
+  /* a impressão do laudo é definida no primeiro bloco @media print (igual ao do médico) */
   @media (max-width: 520px) {
     .lv-body { padding: 16px; }
     #laudo-viewer-overlay { padding: 0; align-items: flex-end; }
@@ -1261,19 +1266,110 @@ function abrirLaudoMobile(data) {
 
   if (btn) { btn.textContent = '🖨️ Imprimir / PDF'; btn.disabled = false; }
 }
-function buildPrint(data) {
+// Mesmas funções de impressão do sistema do médico (index.html): manter iguais
+function marcadoresParaHtml(texto) {
+  if (!texto) return '';
+  if (/<[a-z]/i.test(texto)) {
+    let h = texto;
+
+    // ── 1. Remove divs vazios de quebra ──
+    h = h.replace(/<div[^>]*><b[^>]*><br\s*\/?><\/b><\/div>/gi, '');
+    h = h.replace(/<div[^>]*><br\s*\/?><\/div>/gi, '<br>');
+
+    // ── 2. Normaliza font-size em px → pt (browsers convertem 11pt → 14.6667px) ──
+    h = h.replace(/font-size:\s*14\.6\d*px/gi, 'font-size: 11pt');
+    h = h.replace(/font-size:\s*16px/gi, 'font-size: 12pt');
+    h = h.replace(/font-size:\s*13\.3\d*px/gi, 'font-size: 10pt');
+    h = h.replace(/font-size:\s*12px/gi, 'font-size: 9pt');
+
+    // ── 3. Remove tags vazias ──
+    h = h.replace(/<(b|strong|i|em|u)[^>]*>\s*<\/\1>/gi, '');
+
+    // ── 4. Achatamento bold/strong aninhado ──
+    h = h.replace(/<b>(<b>[\s\S]*?<\/b>)<\/b>/gi, '$1');
+    h = h.replace(/<strong>(<strong>[\s\S]*?<\/strong>)<\/strong>/gi, '$1');
+
+    // ── 5. FIX CRÍTICO: usa DOMParser para reparar tags <b> não fechadas/aninhadas ──
+    // Quando o navegador renderiza HTML inválido, automaticamente fecha as tags
+    try {
+      const parser = new DOMParser();
+      const wrapper = parser.parseFromString('<div>' + h + '</div>', 'text/html');
+      const root = wrapper.body.firstChild;
+      if (root) {
+        // Achata <b> que envolve elementos de bloco (br, div) deixando o bold escapar
+        // Procura padrões: <b>...<br><br>texto normal...</b> e quebra em <b>...</b><br><br>texto
+        root.querySelectorAll('b, strong').forEach(b => {
+          // Se o <b> contém múltiplos parágrafos separados por <br><br>, divide
+          const html = b.innerHTML;
+          if (html.includes('<br><br>') || html.match(/<br>\s*<br>/i)) {
+            // Pega apenas a primeira parte (até o primeiro <br><br>) como bold
+            const parts = html.split(/<br\s*\/?>\s*<br\s*\/?>/i);
+            if (parts.length > 1 && parts[0].trim()) {
+              const firstBold = document.createElement(b.tagName.toLowerCase());
+              firstBold.innerHTML = parts[0];
+              const rest = parts.slice(1).join('<br><br>');
+              const restNode = document.createElement('span');
+              restNode.innerHTML = '<br><br>' + rest;
+              b.replaceWith(firstBold, ...restNode.childNodes);
+            }
+          }
+        });
+        h = root.innerHTML;
+      }
+    } catch(e) { /* fallback silencioso */ }
+
+    // ── 6. Remove wrapper <b> que envolve TODO o conteúdo ──
+    const tryUnwrap = (regex) => {
+      const m = h.match(regex);
+      if (!m) return;
+      const inner = m[1];
+      if (!/<b[\s>]|<strong[\s>]/i.test(inner)) h = inner;
+    };
+    tryUnwrap(/^<b[^>]*>([\s\S]*)<\/b>$/i);
+    tryUnwrap(/^<strong[^>]*>([\s\S]*)<\/strong>$/i);
+
+    // ── 7. Remove font-weight:bold inline de spans (mantém só <b> e <strong> reais) ──
+    h = h.replace(/<span([^>]*?)style="([^"]*?)font-weight:\s*(bold|700|800|900)([^"]*?)"([^>]*)>/gi,
+      function(_, before, sty1, w, sty2, after) {
+        const cleanStyle = (sty1 + sty2).replace(/font-weight:\s*(bold|700|800|900);?\s*/gi,'').trim();
+        const attrs = cleanStyle ? ` style="${cleanStyle}"` : '';
+        return `<span${before}${attrs}${after}>`;
+      });
+
+    return h;
+  }
+  let h = texto.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+  h = h.replace(/\*\*(.+?)\*\*/gs, '<strong>$1</strong>');
+  h = h.replace(/__(.+?)__/gs, '<u>$1</u>');
+  h = h.replace(/_(.+?)_/gs, '<em>$1</em>');
+  return h.replace(/\n/g,'<br>');
+}
+
+// Monta o HTML das páginas do laudo (usado para imprimir e para medir a quebra de página)
+function montarPaginasLaudo(data) {
   const HEADER = `<div class="print-header"><div class="ph-main">C.T.D.M.I. - Angiologia e Cirurgia Vascular</div><div class="ph-sub">Cirurgia Vascular-Angiologia-Ecografia Vascular com Doppler</div><div class="ph-crm">CRM: 11. 1260-0</div></div>`;
   
   const dateEx = data.data_exame ? fmtDate(data.data_exame) : todayBR();
-  const SIGN = `<div class="print-signature"><div class="ps-label">Laudado por:</div><div class="ps-name">${data.medico_nome} CRM: ${data.medico_crm}</div><div class="ps-date">Este laudo foi assinado eletronicamente em ${dateEx}.</div></div>`;
+  // Signature: use medico_responsavel (the assigned real doctor), not the editor
+  // Signature: strict priority — responsavel > medico, never fall through to editor's current user
+  const signNome = data.medico_responsavel_nome || data.medico_nome || '';
+  const signCrm  = data.medico_responsavel_crm  || data.medico_crm  || '';
+  // Guard: if signNome looks like an admin/secretary name without CRM, hide CRM line
+  // Only show CRM line if there's a real CRM
+  const signLine = signCrm
+    ? `${signNome} &nbsp;CRM: ${signCrm}`
+    : signNome;
+  const SIGN = `<div class="print-signature"><div class="ps-label">Laudado por:</div><div class="ps-name">${signLine}</div><div class="ps-date">Este laudo foi assinado eletronicamente em ${dateEx}.</div><div class="ps-warn">Atenção: Somente seu médico possui o conjunto de informações necessárias para qualquer conclusão diagnóstica ou indicação terapêutica sobre os resultados.</div></div>`;
   
-  const FOOTER = `<div class="print-footer"><div class="pf-left">Méier - Rua Dias da Cruz, 155 Sala 611 Cep: 20720-010 - Ed. Mesbla &nbsp;&nbsp; ctdmi.ecografiavascular@gmail.com<div class="pf-warn">Atenção: Somente seu médico possui o conjunto de informações necessárias para qualquer conclusão diagnóstica ou indicação terapêutica sobre os resultados.</div></div><div style="text-align:right;white-space:nowrap">Tel: 3822-1519<br>Tel: 99614-1313</div></div>`;
+  const FOOTER = `<div class="print-footer"><div class="pf-left">Méier - Rua Dias da Cruz, 155 Sala 611 Cep: 20720-010 - Ed. Mesbla &nbsp;&nbsp; ctdmi.ecografiavascular@gmail.com</div><div style="text-align:right;white-space:nowrap">Tel: 3822-1519<br>Tel: 99614-1313</div></div>`;
 
   const solicitante = data.solicitante || (data.secoes?.solicitante) || '';
   const PAT = `<div class="print-patient-box">
-    <div class="pp-cell"><div class="pp-label">PACIENTE</div><div class="pp-value">${(data.paciente_nome||'').toUpperCase()}</div></div>
-    <div class="pp-cell"><div class="pp-label">DT. NASC.</div><div class="pp-value">${data.paciente_nasc?fmtDate(data.paciente_nasc):'—'}</div></div>
-    <div class="pp-cell"><div class="pp-label">IDADE</div><div class="pp-value">${(data.paciente_idade||'').toUpperCase()}</div></div>
+    <div class="ppb-top-row">
+      <div class="pp-cell"><div class="pp-label">PACIENTE</div><div class="pp-value">${(data.paciente_nome||'').toUpperCase()}</div></div>
+      <div class="pp-cell"><div class="pp-label">DT. NASC.</div><div class="pp-value">${data.paciente_nasc?fmtDate(data.paciente_nasc):'—'}</div></div>
+      <div class="pp-cell"><div class="pp-label">IDADE</div><div class="pp-value">${(data.paciente_idade||'').toUpperCase()}</div></div>
+    </div>
     <div class="ppb-bot-wrap">
       <div class="pp-cell" style="flex:1"><div class="pp-label">CONVÊNIO</div><div class="pp-value">${(data.convenio||'').toUpperCase()}</div></div>
       ${solicitante?`<div class="pp-cell" style="flex:2"><div class="pp-label">MÉDICO SOLICITANTE</div><div class="pp-value">${solicitante.toUpperCase()}</div></div>`:''}
@@ -1285,10 +1381,10 @@ function buildPrint(data) {
   // Build pages in order: Venoso D, Venoso E, Arterial, Carótidas, then others
   // Each active section = its own page, all with header + patient + section + sign + footer
   const sections = [
-    { key: 'venoso_d',   title: 'SISTEMA VENOSO SUPERFICIAL E PROFUNDO DOS MEMBROS INFERIORES', subtitle: 'MEMBRO INFERIOR DIREITO' },
-    { key: 'venoso_e',   title: 'SISTEMA VENOSO SUPERFICIAL E PROFUNDO DOS MEMBROS INFERIORES', subtitle: 'MEMBRO INFERIOR ESQUERDO' },
+    { key: 'venoso_d',    title: 'SISTEMA VENOSO SUPERFICIAL E PROFUNDO DOS MEMBROS INFERIORES', subtitle: 'MEMBRO INFERIOR DIREITO' },
+    { key: 'venoso_e',    title: 'SISTEMA VENOSO SUPERFICIAL E PROFUNDO DOS MEMBROS INFERIORES', subtitle: 'MEMBRO INFERIOR ESQUERDO' },
     { key: 'venoso_mmii', title: 'ECOCOLOR DOPPLER VENOSO DE MEMBROS INFERIORES', subtitle: null },
-    { key: 'arterial',   title: 'ECOCOLOR DOPPLER ARTERIAL DOS MEMBROS INFERIORES', subtitle: null },
+    { key: 'arterial',    title: 'ECOCOLOR DOPPLER ARTERIAL DOS MEMBROS INFERIORES', subtitle: null },
     { key: 'carotidas',  title: 'ECOCOLOR DOPPLER DAS CARÓTIDAS E VERTEBRAIS', subtitle: null },
     { key: 'vasos_cervicais', title: 'ECOCOLOR DOPPLER DOS VASOS CERVICAIS', subtitle: null },
     { key: 'aorta',      title: 'ECOCOLOR DOPPLER DE AORTA E ARTÉRIAS ILÍACAS', subtitle: null },
@@ -1298,15 +1394,14 @@ function buildPrint(data) {
   ];
 
   let pagesHtml = '';
-
   sections.forEach(sec => {
     if (!s[sec.key]?.ativo) return;
     const secHtml = `<div class="print-section">
       <h3>${sec.title}</h3>
-      ${sec.subtitle ? `<h3 style="font-size:10.5pt;margin-bottom:5px">${sec.subtitle}</h3>` : ''}
-      <p>${s[sec.key].texto||''}</p>
+      ${sec.subtitle ? `<h3 class="sec-subtitle">${sec.subtitle}</h3>` : ''}
+      <div class="sec-body">${marcadoresParaHtml(s[sec.key].texto||'')}</div>
     </div>`;
-    pagesHtml += `<div class="print-page"><div class="print-body">${HEADER}${PAT}${secHtml}</div>${SIGN}${FOOTER}</div>`;
+    pagesHtml += `<div class="print-page" data-secao="${sec.key}"><div class="print-body">${HEADER}${PAT}${secHtml}</div>${SIGN}${FOOTER}</div>`;
   });
 
   // Image pages — no patient data, just header + images + footer
@@ -1323,12 +1418,96 @@ function buildPrint(data) {
     }
   }
 
+  return pagesHtml;
+}
+
+// Modelo de parágrafos (.laudo-compacto): entrelinhas testadas, da mais folgada à mais compacta
+// [entrelinha, fator dos espaços entre parágrafos]
+const AJUSTES_LAUDO = [['15px', 1], ['14px', 1], ['14px', 0.7], ['13.5px', 0.6], ['13.5px', 0.35]];
+
+function prepararMedidorDePagina() {
+  let m = document.getElementById('medidor-paginas');
+  if (m) return m;
+  let css = '';
+  for (const folha of Array.from(document.styleSheets)) {
+    let regras; try { regras = folha.cssRules; } catch (e) { continue; }
+    for (const r of Array.from(regras)) {
+      if (r.type !== CSSRule.MEDIA_RULE || r.media.mediaText !== 'print') continue;
+      for (const i of Array.from(r.cssRules)) {
+        if (!i.selectorText) continue;
+        const sel = i.selectorText.split(',').map(x => x.trim()).filter(x => /^\.(print-|ph-|pp|ps-|pf-)/.test(x));
+        if (sel.length) css += sel.map(x => '.folha-a4 ' + x).join(',') + '{' + i.style.cssText + '}\n';
+      }
+    }
+  }
+  const estilo = document.createElement('style');
+  estilo.textContent = css;
+  document.head.appendChild(estilo);
+  m = document.createElement('div');
+  m.id = 'medidor-paginas';
+  m.className = 'folha-a4';
+  m.setAttribute('aria-hidden', 'true');
+  m.style.cssText = 'position:absolute;left:-10000px;top:0;width:210mm;visibility:hidden;pointer-events:none';
+  document.body.appendChild(m);
+  return m;
+}
+
+// Monta as páginas fora da tela, escolhe a entrelinha do modelo de parágrafos e confere o que não cabe na folha.
+// Devolve o HTML pronto e as seções que não cabem nem na entrelinha mais compacta.
+function ajustarPaginasLaudo(data) {
+  const m = prepararMedidorDePagina();
+  m.innerHTML = montarPaginasLaudo(data);
+  const cortadas = [];
+  m.querySelectorAll('.print-page[data-secao]').forEach(pg => {
+    const corpo = pg.querySelector('.print-body');
+    const texto = pg.querySelector('.sec-body');
+    let sobra = corpo.scrollHeight - corpo.clientHeight;
+    if (texto.querySelector('.laudo-compacto')) {
+      for (const [entrelinha, espacos] of AJUSTES_LAUDO) {
+        texto.style.setProperty('--lh', entrelinha);
+        texto.style.setProperty('--gap', espacos);
+        // para no primeiro ajuste que ainda deixa um respiro antes da assinatura
+        if (parseFloat(getComputedStyle(corpo).maxHeight) - corpo.scrollHeight >= 8) break;
+      }
+      sobra = corpo.scrollHeight - corpo.clientHeight;
+    }
+    if (sobra > 2) cortadas.push({ key: pg.dataset.secao, titulo: pg.querySelector('.print-section h3')?.textContent || pg.dataset.secao, linhas: Math.max(1, Math.ceil(sobra / 14)) });
+  });
+  const html = m.innerHTML;
+  m.innerHTML = '';
+  return { html, cortadas };
+}
+
+function buildPrint(data) {
   const pc = document.getElementById('print-container');
-  pc.innerHTML = pagesHtml; pc.style.display = 'block';
-  setTimeout(() => {
-    window.print();
-    setTimeout(() => { pc.style.display='none'; pc.innerHTML=''; }, 2000);
-  }, 200);
+  try { pc.innerHTML = ajustarPaginasLaudo(data).html; }
+  catch (e) { console.warn('Ajuste de página indisponível', e); pc.innerHTML = montarPaginasLaudo(data); }
+  pc.style.display = 'block';
+
+  // Wait for ALL images to finish loading before printing
+  const allImgs = Array.from(pc.querySelectorAll('img'));
+  if (!allImgs.length) {
+    setTimeout(() => {
+      window.print();
+      setTimeout(() => { pc.style.display='none'; pc.innerHTML=''; }, 2000);
+    }, 200);
+  } else {
+    let loaded = 0;
+    const total = allImgs.length;
+    const tryPrint = () => {
+      loaded++;
+      if (loaded >= total) {
+        setTimeout(() => {
+          window.print();
+          setTimeout(() => { pc.style.display='none'; pc.innerHTML=''; }, 2000);
+        }, 150);
+      }
+    };
+    allImgs.forEach(img => {
+      if (img.complete) { tryPrint(); }
+      else { img.onload = tryPrint; img.onerror = tryPrint; }
+    });
+  }
 }
 
 
