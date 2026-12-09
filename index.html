@@ -397,7 +397,7 @@ nav { background: var(--white); border-bottom: 0.5px solid var(--border); displa
   /* content area — strict height, clips at footer zone */
   .print-body {
     display: block;
-    max-height: 230mm;
+    max-height: 232mm;
     overflow: hidden;
   }
 
@@ -451,13 +451,19 @@ nav { background: var(--white); border-bottom: 0.5px solid var(--border); displa
   .print-section h4 { font-size: 10pt; font-weight: bold; margin-bottom: 4px; }
   .print-section p, .print-section .sec-body, .print-section .sec-body div  {
     font-size: 11pt;
-    line-height: 0.92;
+    line-height: var(--lh, 0.92);
     text-align: justify;
     white-space: pre-wrap;
     word-break: break-word;
     margin: 0;
     font-weight: normal;
   }
+  /* modelo de parágrafos: alinhado à esquerda para não esticar as palavras */
+  .print-section .sec-body .laudo-compacto { text-align: left; }
+  /* esse modelo é longo: ganha alguns milímetros no topo da página, sem mexer na assinatura */
+  .print-page:has(.laudo-compacto) { padding-top: 11mm; }
+  .print-page:has(.laudo-compacto) .print-body { max-height: 235mm; }
+  .print-page:has(.laudo-compacto) .print-section .sec-body { margin-top: 6px; }
   /* Mantém negrito explícito via <b> e <strong> */
   .print-section .sec-body b,
   .print-section .sec-body strong { font-weight: bold; }
@@ -683,6 +689,27 @@ nav { background: var(--white); border-bottom: 0.5px solid var(--border); displa
 .lado-seg label:last-child span { border-right: none; }
 .lado-seg input:checked + span { background: var(--green); color: #fff; }
 .lado-seg input:focus-visible + span { outline: 2px solid var(--green); outline-offset: -2px; }
+.aviso-pagina { margin: 0 16px 14px; padding: 10px 14px; border-radius: 8px; border: 1.5px solid #d97706; background: #fef3c7; color: #7c4a03; font-size: 13px; font-weight: 700; line-height: 1.4; }
+.lb:not(.on) > .aviso-pagina { display: none; }
+body { --previa-w: clamp(360px, 40vw, 640px); }
+.previa-a4 { position: fixed; top: 0; right: 0; bottom: 0; width: var(--previa-w); z-index: 400; display: flex; flex-direction: column; background: #dfe3e6; border-left: 1px solid #c9cdd4; box-shadow: -4px 0 18px rgba(0,0,0,0.08); }
+.previa-a4[hidden] { display: none; }
+.previa-topo { display: flex; align-items: center; gap: 10px; padding: 10px 14px; background: #fff; border-bottom: 1px solid #c9cdd4; font-size: 13px; color: var(--green); }
+.previa-topo span { color: var(--text-muted); font-size: 12px; }
+.previa-topo button { margin-left: auto; border: 1px solid #c9cdd4; background: #fff; border-radius: 6px; padding: 4px 10px; cursor: pointer; }
+.previa-folhas { flex: 1; overflow: auto; padding: 12px; }
+.previa-folha { position: relative; width: calc(210mm * var(--previa-escala, 0.5)); height: calc(297mm * var(--previa-escala, 0.5)); margin: 0 auto 14px; overflow: hidden; background: #fff; box-shadow: 0 2px 12px rgba(0,0,0,0.2); }
+.previa-folha > .print-page { transform: scale(var(--previa-escala, 0.5)); transform-origin: 0 0; }
+.previa-folha.cortada { outline: 3px solid #d97706; }
+.previa-folha.cortada::after { content: '⚠️ O final desta folha não sai na impressão'; position: absolute; top: 0; left: 0; right: 0; padding: 5px 8px; background: #fef3c7; color: #7c4a03; font: 700 11px sans-serif; text-align: center; }
+.previa-vazia { text-align: center; color: var(--text-muted); font-size: 13px; padding: 30px 10px; }
+#btn-previa { position: fixed; right: 24px; bottom: 76px; z-index: 300; padding: 10px 16px; font-size: 13px; background: #fff; box-shadow: 0 6px 20px rgba(0,0,0,0.2); border-radius: 999px; }
+@media (max-width: 1099px) { .previa-a4 { width: 100vw; } }
+@media (min-width: 1100px) {
+  body.com-previa #screen-app { padding-right: var(--previa-w); }
+  body.com-previa #btn-ver-imagens { right: calc(var(--previa-w) + 24px) !important; }
+  body.com-previa #btn-previa { display: none; }
+}
 .lv-img { cursor: pointer; border-radius: 6px; overflow: hidden; }
 .lv-img img { width: 100%; display: block; transition: opacity .15s; }
 .lv-img:hover img { opacity: 0.85; }
@@ -1252,6 +1279,7 @@ function novoModelo(medicoId, medicoNome) {
     if (chk) chk.checked = true;
   });
   openModal('modal-modelo');
+  agendarAvisoDoModelo();
 }
 
 async function editarModelo(id) {
@@ -1274,17 +1302,14 @@ async function editarModelo(id) {
     if (chk) chk.checked = s[k]?.ativo !== false;
   });
   openModal('modal-modelo');
+  agendarAvisoDoModelo();
 }
 
 async function salvarModelo() {
   const nome = document.getElementById('modal-modelo-nome').value.trim();
   if (!nome) { toast('Informe o nome do modelo.', 'err'); return; }
-  const secoes = {};
-  Object.keys(MODELO_KEY_MAP).forEach(k => {
-    const txt = document.getElementById('modal-modelo-txt-' + k);
-    const chk = document.getElementById('modal-modelo-chk-' + k);
-    secoes[k] = { ativo: chk ? chk.checked : true, texto: txt ? (txt.isContentEditable ? txt.innerHTML : txt.value) : '' };
-  });
+  const secoes = lerSecoesDoModelo();
+  if (!confirmarQuebraDePaginaDoModelo(secoes)) return;
   loading(true, 'Salvando modelo...');
   const { error } = editingModeloId
     ? await supa.from('modelos').update({ nome, secoes }).eq('id', editingModeloId)
@@ -1840,9 +1865,11 @@ function showTab(name, el, skipLoad) {
   const tab = document.getElementById('tab-'+name);
   if (tab) tab.style.display='block';
   if (el) el.classList.add('active');
+  sincronizarPrevia();
+  if (name==='novo') agendarAvisoDePagina();
   if (skipLoad) return;
   if (name==='inicio') loadInicio('dashboard-content');
-  if (name==='novo') { loadModelosForMedico(currentDoctor?.id, 'medico-modelo-sel'); atualizarSeletorArterialHugnei(); atualizarSecaoVasosCervicais(); atualizarBotaoBuscarImagens(); }
+  if (name==='novo') { loadModelosForMedico(currentDoctor?.id, 'medico-modelo-sel'); atualizarSeletorArterialHugnei(); atualizarSecaoVasosCervicais(); atualizarBotaoBuscarImagens(); agendarAvisoDePagina(); }
   if (name==='salvos') loadSaved();
   if (name==='pendentes') loadPending();
   if (name==='lixeira') loadLixeira();
@@ -2239,72 +2266,104 @@ function atualizarExamesHugneiSec(limpar) {
 }
 
 // ── Variantes rápidas de texto (seção Arterial MMII, exclusivo Dr. Hugnei) ──
+// espaço entre parágrafos (span em bloco: vale na impressão, na visualização e dentro de <p>)
+function espacoLaudo(pt) { return '<span style="display:block;height:calc(' + pt + 'pt * var(--gap, 1))"></span>'; }
 const TEXTOS_ARTERIAL_VARIANTES = {
   normal: [
-    'O exame com Doppler espectral e colorido revela:<br><br>',
-    '<b>MEMBRO INFERIOR DIREITO</b><br><br>',
-    '<b>Artéria Femoral Comum:</b> Calibre normal, paredes regulares, sem placas ateromatosas.<br>',
-    'Fluxo amplo laminar e trifásico.<br><br>',
-    '<b>Artéria Femoral Profunda:</b> Calibre normal.<br>',
-    'Ausência de estenoses hemodinamicamente significativas nos segmentos proximais.<br><br>',
-    '<b>Artérias Femoral superficial e Poplítea:</b> Calibre normal, paredes regulares, ausência de placas ateromatosas.<br>',
-    'Fluxo amplo laminar e trifásico.<br>',
-    'Ausência de estenoses hemodinamicamente significativas.<br><br>',
-    '<b>Artéria fibular:</b> Calibre normal, com regularidades parietais.<br>',
-    'Fluxo amplo laminar e trifásico.<br><br>',
-    '<b>Artérias tibiais (anterior e posterior):</b> Calibre normal, com regularidades parietais.<br>',
-    'Fluxo amplo laminar e trifásico.<br>',
-    'Perfusão periférica adequada em repouso.<br><br>',
-    '<b>MEMBRO INFERIOR ESQUERDO</b><br><br>',
-    '<b>Artéria Femoral Comum:</b> Calibre normal, paredes regulares, sem placas ateromatosas.<br>',
-    'Fluxo amplo laminar e trifásico.<br><br>',
-    '<b>Artéria Femoral Profunda:</b> Calibre normal.<br>',
-    'Ausência de estenoses hemodinamicamente significativas nos segmentos proximais.<br><br>',
-    '<b>Artérias Femoral superficial e Poplítea:</b> Calibre normal, paredes regulares, ausência de placas ateromatosas.<br>',
-    'Fluxo amplo laminar e trifásico.<br>',
-    'Ausência de estenoses hemodinamicamente significativas.<br><br>',
-    '<b>Artéria fibular:</b> Calibre normal, com regularidades parietais.<br>',
-    'Fluxo amplo laminar e trifásico.<br><br>',
-    '<b>Artérias tibiais (anterior e posterior):</b> Calibre normal, com regularidades parietais.<br>',
-    'Fluxo amplo laminar e trifásico.<br>',
-    'Perfusão periférica adequada em repouso.<br><br>',
-    '<b>IMPRESSÃO:</b><br><br>',
-    'Artérias de calibres normais sem dilatações aneurismáticas.<br>',
-    'Ausência de estenoses hemodinamicamente significativas nos segmentos visualizados.<br>',
+    '<span class="laudo-compacto" style="display:block">',
+    'O exame realizado com Doppler espectral e mapeamento em cores, revela:',
+    espacoLaudo(7.5),
+    '<b>MEMBRO INFERIOR DIREITO</b>',
+    espacoLaudo(3),
+    '<b>Artéria Femoral Comum:</b> Calibre normal, paredes regulares, sem placas ateromatosas. Fluxo laminar, amplo e trifásico.',
+    espacoLaudo(4.5),
+    '<b>Artéria Femoral Profunda:</b> Calibre normal, paredes regulares. Ausência de estenoses hemodinamicamente significativas no segmento proximal.',
+    espacoLaudo(4.5),
+    '<b>Artérias Femoral Superficial:</b> Calibre normal, paredes regulares, sem placas ateromatosas e sem dilatações aneurismáticas. Fluxo laminar, amplo e trifásico. Ausência de estenoses hemodinamicamente significativas.',
+    espacoLaudo(4.5),
+    '<b>Artérias Poplítea supra e infrapatelar:</b> Calibre normal, paredes regulares, sem placas ateromatosas e sem dilatações aneurismáticas. Fluxo laminar, amplo e trifásico. Ausência de estenoses hemodinamicamente significativas.',
+    espacoLaudo(4.5),
+    '<b>Artéria Fibular:</b> Calibre normal, paredes regulares. Fluxo laminar, amplo e trifásico.',
+    espacoLaudo(4.5),
+    '<b>Artérias Tibiais Anterior e Pediosa:</b> Calibre normal, paredes regulares. Fluxo laminar, amplo e trifásico.',
+    espacoLaudo(4.5),
+    '<b>Artéria Tibiais Posterior:</b> Calibre normal, paredes regulares. Fluxo laminar, amplo e trifásico.',
+    espacoLaudo(4.5),
+    '<b>Perfusão periférica:</b> adequada em repouso.',
+    espacoLaudo(7.5),
+    '<b>MEMBRO INFERIOR ESQUERDO</b>',
+    espacoLaudo(3),
+    '<b>Artéria Femoral Comum:</b> Calibre normal, paredes regulares, sem placas ateromatosas. Fluxo laminar, amplo e trifásico.',
+    espacoLaudo(4.5),
+    '<b>Artéria Femoral Profunda:</b> Calibre normal, paredes regulares. Ausência de estenoses hemodinamicamente significativas no segmento proximal.',
+    espacoLaudo(4.5),
+    '<b>Artérias Femoral Superficial:</b> Calibre normal, paredes regulares, sem placas ateromatosas e sem dilatações aneurismáticas. Fluxo laminar, amplo e trifásico. Ausência de estenoses hemodinamicamente significativas.',
+    espacoLaudo(4.5),
+    '<b>Artérias Poplítea supra e infrapatelar:</b> Calibre normal, paredes regulares, sem placas ateromatosas e sem dilatações aneurismáticas. Fluxo laminar, amplo e trifásico. Ausência de estenoses hemodinamicamente significativas.',
+    espacoLaudo(4.5),
+    '<b>Artéria Fibular:</b> Calibre normal, paredes regulares. Fluxo laminar, amplo e trifásico.',
+    espacoLaudo(4.5),
+    '<b>Artérias Tibiais Anterior e Pediosa:</b> Calibre normal, paredes regulares. Fluxo laminar, amplo e trifásico.',
+    espacoLaudo(4.5),
+    '<b>Artéria Tibiais Posterior:</b> Calibre normal, paredes regulares. Fluxo laminar, amplo e trifásico.',
+    espacoLaudo(4.5),
+    '<b>Perfusão periférica:</b> adequada em repouso.',
+    espacoLaudo(7.5),
+    '<b>IMPRESSÃO:</b>',
+    espacoLaudo(3),
+    'Artérias de calibres normais, sem dilatações aneurismáticas.<br>',
+    'Ausência de placas ateromatosas e de estenoses hemodinamicamente significativas nos segmentos visualizados.<br>',
+    'Fluxo trifásico em todos os segmentos, bilateralmente.<br>',
     'Perfusão periférica adequada em repouso.',
+    '</span>',
   ].join(''),
   ateromatose: [
-    'O exame com Doppler espectral e colorido revela:<br><br>',
-    '<b>MEMBRO INFERIOR DIREITO</b><br><br>',
-    '<b>Artéria Femoral Comum:</b> Calibre normal, paredes irregulares, com pequenas placas ateromatosas.<br>',
-    'Fluxo amplo laminar e trifásico.<br><br>',
-    '<b>Artéria Femoral Profunda:</b> Calibre normal.<br>',
-    'Ausência de estenoses hemodinamicamente significativas nos segmentos proximais.<br><br>',
-    '<b>Artérias Femoral superficial e Poplítea:</b> Calibre normal, paredes irregulares, pequenas placas ateromatosas.<br>',
-    'Fluxo amplo laminar e trifásico.<br>',
-    'Ausência de estenoses hemodinamicamente significativas.<br><br>',
-    '<b>Artéria fibular:</b> Calibre normal, irregularidades parietais.<br>',
-    'Fluxo amplo laminar e trifásico.<br><br>',
-    '<b>Artérias tibiais (anterior e posterior):</b> Calibre normal, irregularidades parietais.<br>',
-    'Fluxo amplo laminar e trifásico.<br>',
-    'Perfusão periférica adequada em repouso.<br><br>',
-    '<b>MEMBRO INFERIOR ESQUERDO</b><br><br>',
-    '<b>Artéria Femoral Comum:</b> Calibre normal, paredes irregulares, com pequenas placas ateromatosas.<br>',
-    'Fluxo amplo laminar e trifásico.<br><br>',
-    '<b>Artéria Femoral Profunda:</b> Calibre normal.<br>',
-    'Ausência de estenoses hemodinamicamente significativas nos segmentos proximais.<br><br>',
-    '<b>Artérias Femoral superficial e Poplítea:</b> Calibre normal, paredes irregulares, com pequenas placas ateromatosas.<br>',
-    'Fluxo amplo laminar e trifásico.<br>',
-    'Ausência de estenoses hemodinamicamente significativas.<br><br>',
-    '<b>Artéria fibular:</b> Calibre normal, com irregularidades parietais.<br>',
-    'Fluxo amplo laminar e trifásico.<br><br>',
-    '<b>Artérias tibiais (anterior e posterior):</b> Calibre normal, com irregularidades parietais.<br>',
-    'Fluxo amplo laminar e trifásico.<br>',
-    'Perfusão periférica adequada em repouso.<br><br>',
-    '<b>IMPRESSÃO:</b><br><br>',
-    'Artérias de calibres normais sem dilatações aneurismáticas.<br>',
+    '<span class="laudo-compacto" style="display:block">',
+    'O exame realizado com Doppler espectral e mapeamento em cores, revela:',
+    espacoLaudo(7.5),
+    '<b>MEMBRO INFERIOR DIREITO</b>',
+    espacoLaudo(3),
+    '<b>Artéria Femoral Comum:</b> Calibre normal, paredes irregulares, com pequenas placas ateromatosas. Fluxo laminar, amplo e trifásico.',
+    espacoLaudo(4.5),
+    '<b>Artéria Femoral Profunda:</b> Calibre normal, paredes regulares. Ausência de estenoses hemodinamicamente significativas no segmento proximal.',
+    espacoLaudo(4.5),
+    '<b>Artérias Femoral Superficial:</b> Calibre normal, paredes irregulares, com pequenas placas ateromatosas e sem dilatações aneurismáticas. Fluxo laminar, amplo e trifásico. Ausência de estenoses hemodinamicamente significativas.',
+    espacoLaudo(4.5),
+    '<b>Artérias Poplítea supra e infrapatelar:</b> Calibre normal, paredes irregulares, com pequenas placas ateromatosas e sem dilatações aneurismáticas. Fluxo laminar, amplo e trifásico. Ausência de estenoses hemodinamicamente significativas.',
+    espacoLaudo(4.5),
+    '<b>Artéria Fibular:</b> Calibre normal, com irregularidades parietais. Fluxo laminar, amplo e trifásico.',
+    espacoLaudo(4.5),
+    '<b>Artérias Tibiais Anterior e Pediosa:</b> Calibre normal, com irregularidades parietais. Fluxo laminar, amplo e trifásico.',
+    espacoLaudo(4.5),
+    '<b>Artéria Tibiais Posterior:</b> Calibre normal, com irregularidades parietais. Fluxo laminar, amplo e trifásico.',
+    espacoLaudo(4.5),
+    '<b>Perfusão periférica:</b> adequada em repouso.',
+    espacoLaudo(7.5),
+    '<b>MEMBRO INFERIOR ESQUERDO</b>',
+    espacoLaudo(3),
+    '<b>Artéria Femoral Comum:</b> Calibre normal, paredes irregulares, com pequenas placas ateromatosas. Fluxo laminar, amplo e trifásico.',
+    espacoLaudo(4.5),
+    '<b>Artéria Femoral Profunda:</b> Calibre normal, paredes regulares. Ausência de estenoses hemodinamicamente significativas no segmento proximal.',
+    espacoLaudo(4.5),
+    '<b>Artérias Femoral Superficial:</b> Calibre normal, paredes irregulares, com pequenas placas ateromatosas e sem dilatações aneurismáticas. Fluxo laminar, amplo e trifásico. Ausência de estenoses hemodinamicamente significativas.',
+    espacoLaudo(4.5),
+    '<b>Artérias Poplítea supra e infrapatelar:</b> Calibre normal, paredes irregulares, com pequenas placas ateromatosas e sem dilatações aneurismáticas. Fluxo laminar, amplo e trifásico. Ausência de estenoses hemodinamicamente significativas.',
+    espacoLaudo(4.5),
+    '<b>Artéria Fibular:</b> Calibre normal, com irregularidades parietais. Fluxo laminar, amplo e trifásico.',
+    espacoLaudo(4.5),
+    '<b>Artérias Tibiais Anterior e Pediosa:</b> Calibre normal, com irregularidades parietais. Fluxo laminar, amplo e trifásico.',
+    espacoLaudo(4.5),
+    '<b>Artéria Tibiais Posterior:</b> Calibre normal, com irregularidades parietais. Fluxo laminar, amplo e trifásico.',
+    espacoLaudo(4.5),
+    '<b>Perfusão periférica:</b> adequada em repouso.',
+    espacoLaudo(7.5),
+    '<b>IMPRESSÃO:</b>',
+    espacoLaudo(3),
+    'Artérias de calibres normais, sem dilatações aneurismáticas.<br>',
     'Ausência de estenoses hemodinamicamente significativas nos segmentos visualizados.<br>',
+    'Fluxo trifásico em todos os segmentos, bilateralmente.<br>',
     'Perfusão periférica adequada em repouso.',
+    '</span>',
   ].join(''),
 };
 function isDrHugnei(nome) {
@@ -2558,7 +2617,7 @@ async function printById(id) {
   loading(true,'Carregando...');
   const { data } = await supa.from('laudos').select('*').eq('id',id).single();
   loading(false);
-  if (!data) return;
+  if (!data || !confirmarQuebraDePagina(data)) return;
   buildPrint(data);
 }
 
@@ -2599,6 +2658,7 @@ async function printLaudo() {
     secoes: {
       venoso_d:   { ativo: venosoAtivos().d,                                 texto: get('txt-venoso-d') },
       venoso_e:   { ativo: venosoAtivos().e,                                 texto: get('txt-venoso-e') },
+      venoso_mmii: { ativo: document.getElementById('chk-venoso-mmii')?.checked||false, texto: get('txt-venoso-mmii') },
       arterial:   { ativo: document.getElementById('chk-arterial').checked,  texto: get('txt-arterial') },
       carotidas:  { ativo: document.getElementById('chk-carotidas').checked, texto: get('txt-carotidas') },
       vasos_cervicais: { ativo: document.getElementById('chk-vasos-cervicais').checked, texto: get('txt-vasos-cervicais') },
@@ -2609,10 +2669,203 @@ async function printLaudo() {
     },
     imagens: images.map(i=>({src:i.src, name:i.name||''})),
   };
+  if (!confirmarQuebraDePagina(data)) return;
   buildPrint(data);
 }
 
-function buildPrint(data) {
+// ══════════ AVISO DE QUEBRA DE PÁGINA ══════════
+// Cada seção sai em UMA folha; o que passa do limite é cortado na impressão.
+// Aqui as páginas são montadas fora da tela, com o mesmo CSS de impressão, e medidas.
+// Devolve as seções que não cabem na folha: [{ key, titulo, linhas }]
+function medirQuebraDePagina(data) {
+  return ajustarPaginasLaudo({ ...data, imagens: [] }).cortadas;
+}
+function confirmarQuebraDePagina(data) {
+  let cortadas = [];
+  try { cortadas = medirQuebraDePagina(data); } catch (e) { console.warn('Não foi possível medir a página', e); }
+  if (!cortadas.length) return true;
+  return confirm('⚠️ QUEBRA DE PÁGINA\n\nEstas seções passam de uma folha e o final NÃO sairá na impressão:\n' +
+    cortadas.map(c => '• ' + c.titulo + ' (cerca de ' + c.linhas + ' linha(s) a mais)').join('\n') +
+    '\n\nImprimir mesmo assim?');
+}
+function atualizarAvisosDePagina() {
+  const aba = document.getElementById('tab-novo');
+  if (!aba || !aba.offsetParent) return;
+  const dados = {
+    paciente_nome: get('p-nome'), paciente_nasc: get('p-nasc'), paciente_idade: get('p-idade'),
+    convenio: get('p-convenio'), solicitante: get('p-solicitante'), data_exame: get('p-data'),
+    medico_nome: editingLaudoMedico?.nome || currentDoctor?.nome || '',
+    medico_crm: editingLaudoMedico?.crm || currentDoctor?.crm || '',
+    secoes: buildSecoesObj(),
+  };
+  const comPrevia = previaAberta();
+  if (comPrevia) {
+    // mesmos preenchimentos usados na impressão
+    dados.paciente_nome = dados.paciente_nome || '______________________________';
+    dados.paciente_idade = dados.paciente_idade || '___';
+    dados.convenio = dados.convenio || '______________________________';
+    dados.imagens = images.map(i => ({ src: i.src, name: i.name || '' }));
+  }
+  const resultado = comPrevia ? ajustarPaginasLaudo(dados) : { cortadas: medirQuebraDePagina(dados) };
+  if (comPrevia) desenharPrevia(resultado);
+  const porCartao = {};
+  resultado.cortadas.forEach(c => {
+    const cartao = /^venoso_[de]$/.test(c.key) ? 'venoso' : c.key.replace(/_/g, '-');
+    (porCartao[cartao] = porCartao[cartao] || []).push(c);
+  });
+  aba.querySelectorAll('.lb[id^="lb-"]').forEach(lb => {
+    const lista = porCartao[lb.id.slice(3)];
+    let el = lb.querySelector(':scope > .aviso-pagina');
+    if (!lista) { if (el) el.remove(); return; }
+    if (!el) {
+      el = document.createElement('div');
+      el.className = 'aviso-pagina';
+      el.setAttribute('role', 'alert');
+      lb.appendChild(el);
+    }
+    const linhas = lista.reduce((t, c) => t + c.linhas, 0);
+    const texto = '⚠️ Quebra de página: esta seção passa de uma folha. Cerca de ' + linhas + ' linha(s) do final NÃO saem na impressão. Reduza o texto ou os espaços.';
+    if (el.textContent !== texto) el.textContent = texto;
+  });
+}
+let _avisoPaginaTimer = null;
+function agendarAvisoDePagina() {
+  clearTimeout(_avisoPaginaTimer);
+  _avisoPaginaTimer = setTimeout(() => { try { atualizarAvisosDePagina(); } catch (e) { console.warn('Aviso de página', e); } }, 500);
+}
+// Reage a qualquer mudança no laudo: digitação, formatação, texto inserido, seção ligada
+function iniciarAvisoDePagina() {
+  const aba = document.getElementById('tab-novo');
+  if (!aba) return;
+  aba.addEventListener('input', agendarAvisoDePagina);
+  aba.addEventListener('change', agendarAvisoDePagina);
+  const obs = new MutationObserver(agendarAvisoDePagina);
+  aba.querySelectorAll('.rich-editor').forEach(ed => obs.observe(ed, { childList: true, subtree: true, characterData: true, attributes: true }));
+  const imagensNoEditor = document.getElementById('img-container');
+  if (imagensNoEditor) obs.observe(imagensNoEditor, { childList: true });
+}
+document.addEventListener('DOMContentLoaded', iniciarAvisoDePagina);
+
+// ── Aviso de quebra de página no editor de modelos ──
+function lerSecoesDoModelo() {
+  const secoes = {};
+  Object.keys(MODELO_KEY_MAP).forEach(k => {
+    const txt = document.getElementById('modal-modelo-txt-' + k);
+    const chk = document.getElementById('modal-modelo-chk-' + k);
+    secoes[k] = { ativo: chk ? chk.checked : true, texto: txt ? (txt.isContentEditable ? txt.innerHTML : txt.value) : '' };
+  });
+  return secoes;
+}
+// O modelo não tem paciente: mede com uma folha de dados de tamanho comum
+function medirModelo(secoes) {
+  const medico = (document.getElementById('modal-modelo-titulo')?.textContent.split('—')[1] || '').trim();
+  return medirQuebraDePagina({
+    paciente_nome: 'NOME COMPLETO DO PACIENTE', paciente_nasc: '1960-01-01', paciente_idade: '66 anos',
+    convenio: 'CONVÊNIO', solicitante: 'Médico solicitante', data_exame: todayISO(),
+    medico_nome: medico, medico_crm: '00000000', secoes,
+  }).map(c => ({ ...c, titulo: c.titulo + (c.key === 'venoso_d' ? ' (direito)' : c.key === 'venoso_e' ? ' (esquerdo)' : '') }));
+}
+function confirmarQuebraDePaginaDoModelo(secoes) {
+  let cortadas = [];
+  try { cortadas = medirModelo(secoes); } catch (e) { console.warn('Não foi possível medir o modelo', e); }
+  if (!cortadas.length) return true;
+  return confirm('⚠️ QUEBRA DE PÁGINA\n\nEstas seções do modelo passam de uma folha e o final NÃO sairá na impressão:\n' +
+    cortadas.map(c => '• ' + c.titulo + ' (cerca de ' + c.linhas + ' linha(s) a mais)').join('\n') +
+    '\n\nSalvar o modelo mesmo assim?');
+}
+function atualizarAvisosDoModelo() {
+  const modal = document.getElementById('modal-modelo');
+  if (!modal || getComputedStyle(modal).display === 'none') return;
+  const porChave = {};
+  medirModelo(lerSecoesDoModelo()).forEach(c => { porChave[c.key] = c; });
+  Object.keys(MODELO_KEY_MAP).forEach(k => {
+    const editor = document.getElementById('modal-modelo-txt-' + k);
+    if (!editor) return;
+    let el = document.getElementById('aviso-modelo-' + k);
+    const c = porChave[k];
+    if (!c) { if (el) el.remove(); return; }
+    if (!el) {
+      el = document.createElement('div');
+      el.id = 'aviso-modelo-' + k;
+      el.className = 'aviso-pagina';
+      el.setAttribute('role', 'alert');
+      el.style.margin = '6px 0 0';
+      editor.after(el);
+    }
+    const texto = '⚠️ Quebra de página: esta seção passa de uma folha. Cerca de ' + c.linhas + ' linha(s) do final NÃO saem na impressão. Reduza o texto ou os espaços.';
+    if (el.textContent !== texto) el.textContent = texto;
+  });
+}
+let _avisoModeloTimer = null;
+function agendarAvisoDoModelo() {
+  clearTimeout(_avisoModeloTimer);
+  _avisoModeloTimer = setTimeout(() => { try { atualizarAvisosDoModelo(); } catch (e) { console.warn('Aviso do modelo', e); } }, 500);
+}
+function iniciarAvisoDoModelo() {
+  const modal = document.getElementById('modal-modelo');
+  if (!modal) return;
+  modal.addEventListener('input', agendarAvisoDoModelo);
+  modal.addEventListener('change', agendarAvisoDoModelo);
+  const obs = new MutationObserver(agendarAvisoDoModelo);
+  modal.querySelectorAll('[id^="modal-modelo-txt-"]').forEach(ed => obs.observe(ed, { childList: true, subtree: true, characterData: true, attributes: true }));
+}
+document.addEventListener('DOMContentLoaded', iniciarAvisoDoModelo);
+
+// ── Prévia A4 ao lado do editor ──
+let _previaLigada = null;
+function previaPreferida() {
+  try { const v = localStorage.getItem('previaA4'); if (v !== null) return v === '1'; } catch (e) {}
+  return window.innerWidth >= 1200;
+}
+function previaAberta() {
+  const p = document.getElementById('previa-a4');
+  return !!p && !p.hidden;
+}
+function sincronizarPrevia() {
+  if (_previaLigada === null) _previaLigada = previaPreferida();
+  const painel = document.getElementById('previa-a4');
+  const aba = document.getElementById('tab-novo');
+  if (!painel || !aba) return;
+  painel.hidden = !_previaLigada;
+  document.body.classList.toggle('com-previa', _previaLigada && aba.style.display !== 'none');
+  document.getElementById('btn-previa')?.setAttribute('aria-pressed', String(_previaLigada));
+}
+function alternarPrevia(ligar) {
+  _previaLigada = ligar === undefined ? !_previaLigada : ligar;
+  try { localStorage.setItem('previaA4', _previaLigada ? '1' : '0'); } catch (e) {}
+  sincronizarPrevia();
+  agendarAvisoDePagina();
+}
+function escalarPrevia() {
+  const c = document.getElementById('previa-folhas');
+  if (!c || !c.clientWidth) return;
+  c.style.setProperty('--previa-escala', Math.min(1, (c.clientWidth - 24) / 793.7));
+}
+window.addEventListener('resize', escalarPrevia);
+// Redesenha só as folhas que mudaram, para a prévia não piscar durante a digitação
+function desenharPrevia(resultado) {
+  const c = document.getElementById('previa-folhas');
+  if (!c) return;
+  const temp = document.createElement('div');
+  temp.innerHTML = resultado.html;
+  const paginas = Array.from(temp.children);
+  const cortadas = new Set(resultado.cortadas.map(x => x.key));
+  c.querySelector('.previa-vazia')?.remove();
+  paginas.forEach((pagina, i) => {
+    let folha = c.children[i];
+    if (!folha) { folha = document.createElement('div'); folha.className = 'previa-folha'; c.appendChild(folha); }
+    const html = pagina.outerHTML;
+    if (folha._html !== html) { folha.innerHTML = html; folha._html = html; }
+    folha.classList.toggle('cortada', cortadas.has(pagina.dataset.secao));
+  });
+  while (c.children.length > paginas.length) c.lastElementChild.remove();
+  if (!paginas.length) c.innerHTML = '<p class="previa-vazia">Ligue uma seção para ver a prévia.</p>';
+  document.getElementById('previa-info').textContent = paginas.length ? paginas.length + (paginas.length > 1 ? ' folhas' : ' folha') : '';
+  escalarPrevia();
+}
+
+// Monta o HTML das páginas do laudo (usado para imprimir e para medir a quebra de página)
+function montarPaginasLaudo(data) {
   const HEADER = `<div class="print-header"><div class="ph-main">C.T.D.M.I. - Angiologia e Cirurgia Vascular</div><div class="ph-sub">Cirurgia Vascular-Angiologia-Ecografia Vascular com Doppler</div><div class="ph-crm">CRM: 11. 1260-0</div></div>`;
   
   const dateEx = data.data_exame ? fmtDate(data.data_exame) : todayBR();
@@ -2667,7 +2920,7 @@ function buildPrint(data) {
       ${sec.subtitle ? `<h3 class="sec-subtitle">${sec.subtitle}</h3>` : ''}
       <div class="sec-body">${marcadoresParaHtml(s[sec.key].texto||'')}</div>
     </div>`;
-    pagesHtml += `<div class="print-page"><div class="print-body">${HEADER}${PAT}${secHtml}</div>${SIGN}${FOOTER}</div>`;
+    pagesHtml += `<div class="print-page" data-secao="${sec.key}"><div class="print-body">${HEADER}${PAT}${secHtml}</div>${SIGN}${FOOTER}</div>`;
   });
 
   // Image pages — no patient data, just header + images + footer
@@ -2684,8 +2937,70 @@ function buildPrint(data) {
     }
   }
 
+  return pagesHtml;
+}
+
+// Modelo de parágrafos (.laudo-compacto): entrelinhas testadas, da mais folgada à mais compacta
+// [entrelinha, fator dos espaços entre parágrafos]
+const AJUSTES_LAUDO = [['15px', 1], ['14px', 1], ['14px', 0.7], ['13.5px', 0.6], ['13.5px', 0.35]];
+
+function prepararMedidorDePagina() {
+  let m = document.getElementById('medidor-paginas');
+  if (m) return m;
+  let css = '';
+  for (const folha of Array.from(document.styleSheets)) {
+    let regras; try { regras = folha.cssRules; } catch (e) { continue; }
+    for (const r of Array.from(regras)) {
+      if (r.type !== CSSRule.MEDIA_RULE || r.media.mediaText !== 'print') continue;
+      for (const i of Array.from(r.cssRules)) {
+        if (!i.selectorText) continue;
+        const sel = i.selectorText.split(',').map(x => x.trim()).filter(x => /^\.(print-|ph-|pp|ps-|pf-)/.test(x));
+        if (sel.length) css += sel.map(x => '.folha-a4 ' + x).join(',') + '{' + i.style.cssText + '}\n';
+      }
+    }
+  }
+  const estilo = document.createElement('style');
+  estilo.textContent = css;
+  document.head.appendChild(estilo);
+  m = document.createElement('div');
+  m.id = 'medidor-paginas';
+  m.className = 'folha-a4';
+  m.setAttribute('aria-hidden', 'true');
+  m.style.cssText = 'position:absolute;left:-10000px;top:0;width:210mm;visibility:hidden;pointer-events:none';
+  document.body.appendChild(m);
+  return m;
+}
+
+// Monta as páginas fora da tela, escolhe a entrelinha do modelo de parágrafos e confere o que não cabe na folha.
+// Devolve o HTML pronto e as seções que não cabem nem na entrelinha mais compacta.
+function ajustarPaginasLaudo(data) {
+  const m = prepararMedidorDePagina();
+  m.innerHTML = montarPaginasLaudo(data);
+  const cortadas = [];
+  m.querySelectorAll('.print-page[data-secao]').forEach(pg => {
+    const corpo = pg.querySelector('.print-body');
+    const texto = pg.querySelector('.sec-body');
+    let sobra = corpo.scrollHeight - corpo.clientHeight;
+    if (texto.querySelector('.laudo-compacto')) {
+      for (const [entrelinha, espacos] of AJUSTES_LAUDO) {
+        texto.style.setProperty('--lh', entrelinha);
+        texto.style.setProperty('--gap', espacos);
+        // para no primeiro ajuste que ainda deixa um respiro antes da assinatura
+        if (parseFloat(getComputedStyle(corpo).maxHeight) - corpo.scrollHeight >= 8) break;
+      }
+      sobra = corpo.scrollHeight - corpo.clientHeight;
+    }
+    if (sobra > 2) cortadas.push({ key: pg.dataset.secao, titulo: pg.querySelector('.print-section h3')?.textContent || pg.dataset.secao, linhas: Math.max(1, Math.ceil(sobra / 14)) });
+  });
+  const html = m.innerHTML;
+  m.innerHTML = '';
+  return { html, cortadas };
+}
+
+function buildPrint(data) {
   const pc = document.getElementById('print-container');
-  pc.innerHTML = pagesHtml;
+  try { pc.innerHTML = ajustarPaginasLaudo(data).html; }
+  catch (e) { console.warn('Ajuste de página indisponível', e); pc.innerHTML = montarPaginasLaudo(data); }
   pc.style.display = 'block';
 
   // Wait for ALL images to finish loading before printing
@@ -4479,6 +4794,11 @@ async function exportarProducaoXLSX() {
       <div id="img-container"></div>
     </div>
 
+    <button type="button" id="btn-previa" class="btn btn-outline" aria-pressed="false" onclick="alternarPrevia()" title="Mostrar ou esconder a prévia da folha A4">📄 Prévia A4</button>
+    <aside id="previa-a4" class="previa-a4" aria-label="Prévia da impressão em A4" hidden>
+      <div class="previa-topo"><strong>Prévia A4</strong><span id="previa-info"></span><button type="button" onclick="alternarPrevia(false)" aria-label="Fechar a prévia">✕</button></div>
+      <div id="previa-folhas" class="previa-folhas folha-a4"></div>
+    </aside>
     <button type="button" id="btn-ver-imagens" class="btn btn-green" style="display:none;position:fixed;right:24px;bottom:24px;z-index:300;align-items:center;gap:6px;padding:11px 18px;font-size:13px;box-shadow:0 6px 20px rgba(0,0,0,0.25);border-radius:999px" onclick="abrirImagemEditor(0)" title="Ver as imagens do exame ampliadas">🖼️ Ver imagens (<span id="btn-ver-imagens-n">0</span>)</button>
     <div class="tip">💡 Clique em <strong>Salvar</strong> para guardar no banco de dados e depois <strong>Imprimir / PDF</strong> para gerar o documento. Para <strong>baixar como PDF</strong>: na janela de impressão, selecione <em>"Salvar como PDF"</em> como destino.</div>
     <div style="display:flex;gap:12px;flex-wrap:wrap">
