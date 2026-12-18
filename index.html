@@ -1744,14 +1744,14 @@ function moveSecImg(from, to) {
 
 function secRemoveEditImg(id) { secEditImages = secEditImages.filter(i=>i.id!==id); renderSecEditImages(); }
 
-function onSecEditFileSelect(e) {
-  Array.from(e.target.files).forEach(f => {
-    const r = new FileReader();
-    r.onload = ev => { secEditImages.push({id:Date.now()+Math.random(), src:ev.target.result, name:f.name}); renderSecEditImages(); };
-    r.readAsDataURL(f);
-  });
-  e.target.value = '';
+async function addImagesSecEdit(files) {
+  const laudo = secEditId;
+  const novas = await lerImagensEmOrdem(files);
+  if (secEditId !== laudo) return; // a janela foi trocada para outro laudo durante a leitura
+  secEditImages.push(...novas);
+  renderSecEditImages();
 }
+function onSecEditFileSelect(e) { addImagesSecEdit(Array.from(e.target.files)); e.target.value = ''; }
 
 async function saveSecEditImages() {
   if (!secEditId) return;
@@ -1773,7 +1773,7 @@ async function saveSecEditImages() {
   if (itemConcluido) { itemConcluido.qtd_imagens = processed.length; itemConcluido.tem_imagem = processed.length > 0; if (naTela('sec-concluidos-list')) searchSecConcluidos(); }
 }
 
-function onDropSecEdit(e){e.preventDefault();document.getElementById('sec-edit-img-grid').closest('.modal-box').querySelector('.drop-zone').classList.remove('over');Array.from(e.dataTransfer.files).filter(f=>f.type.startsWith('image/')).forEach(f=>{const r=new FileReader();r.onload=ev=>{secEditImages.push({id:Date.now()+Math.random(),src:ev.target.result,name:f.name});renderSecEditImages();};r.readAsDataURL(f);});}
+function onDropSecEdit(e){e.preventDefault();document.getElementById('sec-edit-img-grid').closest('.modal-box').querySelector('.drop-zone').classList.remove('over');addImagesSecEdit(Array.from(e.dataTransfer.files).filter(f=>f.type.startsWith('image/')));}
 
 
 // ── Admin: change user password ──
@@ -1911,7 +1911,23 @@ function onDrop(e) { e.preventDefault(); document.getElementById('dz').classList
 function onDragOver(e) { e.preventDefault(); document.getElementById('dz').classList.add('over'); }
 function onDragLeave() { document.getElementById('dz').classList.remove('over'); }
 function onFileSelect(e) { addImages(Array.from(e.target.files)); e.target.value=''; }
-function addImages(files) { files.forEach((f,idx) => { const r=new FileReader(); r.onload=ev=>{ images.push({id:Date.now()+Math.random(),src:ev.target.result,name:f.name,ordem:images.length}); renderImages(); }; r.readAsDataURL(f); }); }
+// Mesma ordem da pasta por nome (exame2 antes de exame10), como no Windows
+const ordemDeNome = new Intl.Collator('pt-BR', { numeric: true, sensitivity: 'base' });
+// Lê o lote inteiro e só então devolve, já ordenado: antes cada imagem entrava quando terminava de carregar
+// e as menores passavam na frente.
+async function lerImagensEmOrdem(files) {
+  const ordenados = [...files].sort((a, b) => ordemDeNome.compare(a.name, b.name));
+  const lidas = await Promise.all(ordenados.map(f => new Promise(res => {
+    const r = new FileReader();
+    r.onload = () => res({ id: Date.now() + Math.random(), src: r.result, name: f.name });
+    r.onerror = () => res(null);
+    r.readAsDataURL(f);
+  })));
+  const ok = lidas.filter(Boolean);
+  if (ok.length < lidas.length) toast((lidas.length - ok.length) + ' imagem(ns) não puderam ser lidas.', 'err');
+  return ok;
+}
+async function addImages(files) { (await lerImagensEmOrdem(files)).forEach(i => images.push({ ...i, ordem: images.length })); renderImages(); }
 function removeImg(id) { images=images.filter(i=>i.id!==id); renderImages(); }
 function moveImg(from, to) { if(to<0||to>=images.length) return; const a=[...images]; const [x]=a.splice(from,1); a.splice(to,0,x); images=a; renderImages(); }
 function abrirImagemEditor(i) {
@@ -3909,7 +3925,7 @@ function calcIdadeSec() {
 
 function onDropSec(e) { e.preventDefault(); document.getElementById('dz-sec').classList.remove('over'); addImagesSec(Array.from(e.dataTransfer.files).filter(f=>f.type.startsWith('image/'))); }
 function onFileSelectSec(e) { addImagesSec(Array.from(e.target.files)); e.target.value=''; }
-function addImagesSec(files) { files.forEach(f => { const r=new FileReader(); r.onload=ev=>{ secImages.push({id:Date.now()+Math.random(),src:ev.target.result,name:f.name,ordem:secImages.length}); renderSecImages(); }; r.readAsDataURL(f); }); }
+async function addImagesSec(files) { (await lerImagensEmOrdem(files)).forEach(i => secImages.push({ ...i, ordem: secImages.length })); renderSecImages(); }
 function renderSecImages() {
   const cont = document.getElementById('img-container-sec');
   if (!secImages.length) { cont.innerHTML=''; return; }
@@ -4527,7 +4543,7 @@ function setDashPeriodo(tipo) {
 async function fetchProducao({ dataIni, dataFim, medicoId, convenio }) {
   let q = supa
     .from('laudos')
-    .select('id, data_exame, convenio, medico_responsavel_id, medico_nome, secoes, paciente_nome')
+    .select('id, data_exame, convenio, medico_responsavel_id, medico_nome, secoes, paciente_nome, solicitante')
     .eq('status', 'concluido')
     .is('deleted_at', null)
     .order('data_exame', { ascending: false });
@@ -4807,7 +4823,7 @@ async function exportarProducaoXLSX() {
 
   // ── Aba 2: Detalhe individual ──
   const detalheRows = [
-    ['Data', 'Médico', 'Paciente', 'Convênio', 'Seções', 'Qtd. Exames']
+    ['Data', 'Médico', 'Paciente', 'Convênio', 'Médico Solicitante', 'Seções', 'Qtd. Exames']
   ];
   _producaoCache.forEach(l => {
     const secsLabel = Object.entries(l.secoes || {})
@@ -4819,6 +4835,7 @@ async function exportarProducaoXLSX() {
       l.medico_nome || '—',
       l.paciente_nome || '—',
       (l.convenio || '—').toUpperCase(),
+      (l.solicitante || l.secoes?.solicitante || '—').toString().toUpperCase(),
       secsLabel,
       contarExamesDeLaudo(l.secoes)
     ]);
