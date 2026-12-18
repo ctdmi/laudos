@@ -2506,18 +2506,40 @@ function scheduleAutosave() {
 
 // ── LOAD SAVED ──
 let savedAll = [];
+let savedTemEnvio = true; // false enquanto o banco não tiver a coluna concluido_em
+function ordemPorEnvio() { return document.getElementById('ordem-saved')?.value === 'envio'; }
+function mudarOrdemSaved() {
+  if (ordemPorEnvio() && !savedTemEnvio) toast('O horário de envio ainda não foi ativado no banco (falta rodar o SQL).', 'err');
+  searchSaved();
+}
+function fmtEnvio(iso) {
+  return new Date(iso).toLocaleString('pt-BR', { timeZone: 'America/Sao_Paulo', day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' }).replace(',', '');
+}
+// Grupo de cada laudo na lista: dia do envio ou mês do exame
+function grupoSaved(r, porEnvio) {
+  if (porEnvio) {
+    if (!r.concluido_em) return { key: '', label: 'Enviados antes do registro de horário' };
+    const key = new Date(r.concluido_em).toLocaleDateString('sv-SE', { timeZone: 'America/Sao_Paulo' });
+    return { key, label: 'Enviados em ' + fmtDate(key) };
+  }
+  if (!r.data_exame) return { key: 'sem-data', label: 'Sem data' };
+  return { key: r.data_exame.slice(0,7), label: new Date(r.data_exame+'T12:00').toLocaleDateString('pt-BR',{month:'long',year:'numeric'}) };
+}
 
 let savedPage = 5; // how many to show initially
 async function loadSaved() {
   savedPage = 5;
-  const { data } = await supa.from('laudos')
-    .select('id,paciente_nome,data_exame,medico_nome,convenio,status,criado_em')
+  const buscar = cols => supa.from('laudos').select(cols)
     .or('status.eq.concluido,status.is.null')
     .is('deleted_at', null)
     .order('data_exame',{ascending:false});
-  savedAll = data || [];
+  const cols = 'id,paciente_nome,data_exame,medico_nome,convenio,status,criado_em';
+  let r = await buscar(cols + ',concluido_em');
+  savedTemEnvio = !r.error;
+  if (r.error) r = await buscar(cols); // coluna concluido_em ainda não criada no banco
+  savedAll = r.data || [];
   document.getElementById('saved-count').textContent = savedAll.length;
-  renderSaved(savedAll);
+  renderSaved(getSavedFiltered());
 }
 
 function renderSaved(list) {
@@ -2528,9 +2550,9 @@ function renderSaved(list) {
   }
   const showing = list.slice(0, savedPage);
   const groups = {};
+  const porEnvio = ordemPorEnvio();
   showing.forEach(r => {
-    const key   = r.data_exame ? r.data_exame.slice(0,7) : 'sem-data';
-    const label = r.data_exame ? new Date(r.data_exame+'T12:00').toLocaleDateString('pt-BR',{month:'long',year:'numeric'}) : 'Sem data';
+    const { key, label } = grupoSaved(r, porEnvio);
     if (!groups[key]) groups[key] = { label, items:[] };
     groups[key].items.push(r);
   });
@@ -2542,7 +2564,7 @@ function renderSaved(list) {
       html += `<div class="saved-row">
         <div>
           <div class="saved-name">${r.paciente_nome}</div>
-          <div class="saved-meta">📅 ${r.data_exame?fmtDate(r.data_exame):'—'} &nbsp;|&nbsp; 👨‍⚕️ ${r.medico_nome||'—'} &nbsp;|&nbsp; 🏥 ${r.convenio||'—'}</div>
+          <div class="saved-meta">📅 ${r.data_exame?fmtDate(r.data_exame):'—'} &nbsp;|&nbsp; 👨‍⚕️ ${r.medico_nome||'—'} &nbsp;|&nbsp; 🏥 ${r.convenio||'—'}${r.concluido_em ? ' &nbsp;|&nbsp; 📤 Enviado em ' + fmtEnvio(r.concluido_em) : ''}</div>
         </div>
         <div class="saved-actions">
           <button class="btn btn-outline" style="padding:7px 12px;font-size:12px" onclick="viewLaudoPaciente('${r.id}')">👁️ Ver</button>
@@ -2574,53 +2596,20 @@ function getSavedFiltered() {
   const q    = (document.getElementById('search-saved')?.value||'').toLowerCase().trim();
   const med  = (document.getElementById('filter-medico')?.value||'').toLowerCase().trim();
   const conv = (document.getElementById('filter-convenio')?.value||'').toLowerCase().trim();
-  return savedAll.filter(r =>
+  const lista = savedAll.filter(r =>
     (!q    || (r.paciente_nome||'').toLowerCase().includes(q)) &&
     (!med  || (r.medico_nome||'').toLowerCase().includes(med)) &&
     (!conv || (r.convenio||'').toLowerCase().includes(conv))
   );
+  // sem horário de envio (laudos antigos) vão para o fim, do cadastro mais novo para o mais velho
+  const t = d => d ? Date.parse(d) : 0;
+  if (ordemPorEnvio()) lista.sort((a, b) => t(b.concluido_em) - t(a.concluido_em) || t(b.criado_em) - t(a.criado_em));
+  return lista;
 }
 
 function searchSaved() {
   savedPage = 5;
   renderSaved(getSavedFiltered());
-  if (!list.length) { cont.innerHTML='<div class="empty"><div class="ei">📂</div><p>Nenhum laudo encontrado.</p></div>'; return; }
-  // Group by month
-  const groups = {};
-  list.forEach(r => {
-    const key = r.data_exame ? r.data_exame.slice(0,7) : 'sem-data';
-    const label = r.data_exame ? new Date(r.data_exame+'T12:00').toLocaleDateString('pt-BR',{month:'long',year:'numeric'}) : 'Sem data';
-    if (!groups[key]) groups[key] = { label, items: [] };
-    groups[key].items.push(r);
-  });
-  let html = '<div class="saved-list">';
-  Object.keys(groups).sort().reverse().forEach(key => {
-    const g = groups[key];
-    html += `<div class="saved-group-hdr">${g.label.toUpperCase()} <span class="tab-badge">${g.items.length}</span></div>`;
-    g.items.forEach(r => {
-      html += `<div class="saved-row">
-        <div>
-          <div class="saved-name">${r.paciente_nome}</div>
-          <div class="saved-meta">📅 ${r.data_exame?fmtDate(r.data_exame):'—'} &nbsp;|&nbsp; 👨‍⚕️ ${r.medico_nome||'—'} &nbsp;|&nbsp; 🏥 ${r.convenio||'—'}</div>
-        </div>
-        <div class="saved-actions">
-          <button class="btn btn-outline" style="padding:7px 12px;font-size:12px" onclick="loadLaudo('${r.id}')">✏️ Abrir</button>
-          <button class="btn btn-outline" style="padding:7px 12px;font-size:12px" onclick="printById('${r.id}')">🖨️</button>
-          <button class="btn btn-outline" style="padding:7px 12px;font-size:12px;color:var(--green);border-color:var(--green)" onclick="linkLaudoToPatient('${r.id}','${r.paciente_nome}')">🔗</button>
-
-          <button class="btn btn-red" style="padding:7px 12px;font-size:12px" onclick="deleteLaudo('${r.id}')">🗑️</button>
-        </div>
-      </div>`;
-    });
-  });
-  html += '</div>';
-  cont.innerHTML = html;
-}
-
-function searchSaved() {
-  const q = document.getElementById('search-saved').value.toLowerCase().trim();
-  const list = q ? savedAll.filter(r => (r.paciente_nome||'').toLowerCase().includes(q)) : savedAll;
-  renderSaved(list);
 }
 
 async function loadLaudo(id) {
@@ -5076,6 +5065,10 @@ async function exportarProducaoXLSX() {
     <div class="card">
       <div class="card-hdr"><div class="card-ico"><i class="ti ti-folder" aria-hidden="true"></i></div><div class="card-title">Laudos Concluídos</div></div>
       <div style="display:flex;gap:8px;margin-bottom:16px;flex-wrap:wrap;align-items:center">
+        <select id="ordem-saved" aria-label="Ordenar laudos" onchange="mudarOrdemSaved()" style="flex:1;min-width:170px;background:var(--off-white);border:1.5px solid var(--border);border-radius:8px;padding:9px 12px;font-family:Lato,sans-serif;font-size:13px;color:var(--text)">
+          <option value="exame">📅 Data do exame</option>
+          <option value="envio">📤 Últimos enviados</option>
+        </select>
         <input type="text" id="search-saved" placeholder="🔍 Nome do paciente..." oninput="searchSaved()" style="flex:2;min-width:140px;background:var(--off-white);border:1.5px solid var(--border);border-radius:8px;padding:9px 14px;font-family:Lato,sans-serif;font-size:13px;outline:none;color:var(--text)">
         <input type="text" id="filter-medico" placeholder="👨‍⚕️ Médico..." oninput="searchSaved()" style="flex:1;min-width:110px;background:var(--off-white);border:1.5px solid var(--border);border-radius:8px;padding:9px 12px;font-family:Lato,sans-serif;font-size:13px;outline:none;color:var(--text)">
         <input type="text" id="filter-convenio" placeholder="🏥 Convênio..." oninput="searchSaved()" style="flex:1;min-width:100px;background:var(--off-white);border:1.5px solid var(--border);border-radius:8px;padding:9px 12px;font-family:Lato,sans-serif;font-size:13px;outline:none;color:var(--text)">
